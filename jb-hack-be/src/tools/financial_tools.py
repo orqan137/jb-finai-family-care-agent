@@ -1,0 +1,118 @@
+def transaction_by_id(data, tx_id):
+    return next(tx for tx in data["transactions"] if tx["id"] == tx_id)
+
+
+def transactions_for(data, owner_id):
+    return [tx for tx in data["transactions"] if tx["owner_id"] == owner_id]
+
+
+def fraud_score(tx):
+    score = 0.0
+    reasons = []
+
+    if tx["category"] == "transfer":
+        score += 0.25
+        reasons.append("이체 거래")
+    if tx["amount"] >= 1_000_000:
+        score += 0.3
+        reasons.append("고액")
+    if tx.get("is_new_recipient"):
+        score += 0.25
+        reasons.append("신규 수취인")
+    if "문자" in tx.get("memo", "") or "링크" in tx.get("memo", ""):
+        score += 0.25
+        reasons.append("문자/링크 유입")
+
+    return min(score, 1.0), reasons
+
+
+def medical_spend_for_parent(data, parent_id):
+    return sum(tx["amount"] for tx in transactions_for(data, parent_id) if tx["category"] == "medical")
+
+
+def money_band(amount):
+    if amount >= 1_000_000:
+        return "월 100만원 이상"
+    if amount >= 500_000:
+        return "월 50만원대"
+    if amount >= 300_000:
+        return "월 30만원대"
+    if amount >= 100_000:
+        return "월 10만원대"
+    return "월 10만원 미만"
+
+
+def manager_retirement_impact(data, parent_id):
+    medical_spend = medical_spend_for_parent(data, parent_id)
+    monthly_support_estimate = medical_spend * 1.4
+    saving_drop = min(monthly_support_estimate, 600_000)
+    saving_drop_band = money_band(saving_drop)
+    return {
+        "medical_spend": medical_spend,
+        "monthly_support_estimate": int(monthly_support_estimate),
+        "saving_drop": int(saving_drop),
+        "saving_drop_band": saving_drop_band,
+        "summary": f"부모님 의료비 지원이 반복되면 관리자님의 은퇴 저축 여력이 {saving_drop_band} 줄어들 수 있습니다.",
+    }
+
+
+def child_allowance_coaching(tx):
+    if tx["amount"] >= 30_000:
+        return "이번 주 편의점 지출이 목표보다 높습니다. 다음 주에는 간식비를 하루 단위로 나누는 미션을 제안합니다."
+    return "이번 주 용돈 사용은 안정적입니다. 남은 금액을 저축 미션으로 연결해도 좋습니다."
+
+
+def adult_child_privacy_message():
+    return "성인 가족 구성원의 상세 소비내역은 본인 동의가 필요합니다. 관리자는 위험 요약 또는 동의 요청만 볼 수 있습니다."
+
+
+def family_wm_overview(data):
+    asset_types = {}
+    for asset in data.get("assets", []):
+        asset_types.setdefault(asset["type"], 0)
+        asset_types[asset["type"]] += asset["amount"]
+
+    pension_income = asset_types.get("pension_income", 0)
+    debt = asset_types.get("real_estate_debt", 0)
+    retirement_saving = asset_types.get("retirement_saving", 0)
+
+    risks = []
+    if debt > retirement_saving * 3:
+        risks.append("관리자 주택부채가 은퇴저축 대비 큼")
+    if pension_income < 1_200_000:
+        risks.append("고령 부모의 월 연금수입만으로 의료비 증가를 흡수하기 어려움")
+
+    return {
+        "summary": "가족 전체 관점에서는 관리자 은퇴저축, 주택부채, 부모님 연금수입, 부모님 의료비 증가를 함께 봐야 합니다.",
+        "risk_tags": risks,
+        "visible_assets": [
+            "관리자 은퇴저축/주택부채: 본인 화면에서 상세 확인",
+            "부모님 연금/부동산: 관리자에게는 요약 또는 위험 신호만 공유",
+            "성인 자녀 자산형성 저축: 본인 동의 전 비공개",
+        ],
+    }
+
+
+def health_insurance_risk(data, parent_id):
+    health_items = [item for item in data.get("health", []) if item["owner_id"] == parent_id]
+    insurance_items = [item for item in data.get("insurance", []) if item["owner_id"] == parent_id]
+
+    rising_medical = any(item.get("level") == "rising" for item in health_items)
+    gaps = [item["gap"] for item in insurance_items if item.get("gap")]
+
+    if rising_medical and gaps:
+        level = "medium_high"
+        summary = "부모님 의료비 증가 추세와 보험 보장 공백 가능성이 함께 감지되었습니다."
+    elif rising_medical:
+        level = "medium"
+        summary = "부모님 의료비 증가 추세가 감지되었습니다."
+    else:
+        level = "low"
+        summary = "건강/보험 리스크는 현재 낮은 편입니다."
+
+    return {
+        "risk_level": level,
+        "summary": summary,
+        "insurance_gaps": gaps,
+        "recommended_action": "정확한 보험 상품 추천보다는 보장 공백 평가와 전문 상담 연결을 권장합니다.",
+    }

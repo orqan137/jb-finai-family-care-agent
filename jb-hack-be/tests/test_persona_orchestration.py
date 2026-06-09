@@ -1,0 +1,54 @@
+import unittest
+
+from src.agents.family_wm import orchestrate
+
+
+class PersonaOrchestrationTest(unittest.TestCase):
+    def test_family_manager_gets_masked_parent_alert_and_child_privacy_block(self):
+        result = orchestrate("admin_01")
+
+        self.assertEqual(result["agent_framework"], "custom_lightweight_orchestration")
+        self.assertEqual(len(result["trace"]), 11)
+        self.assertEqual(result["artifacts"]["parent_alert"]["policy"]["scope"], "alert_only")
+        self.assertEqual(result["artifacts"]["parent_alert"]["redacted_transaction"]["amount"], "고액")
+        self.assertEqual(
+            result["artifacts"]["parent_alert"]["redacted_transaction"]["merchant"],
+            "수취인/가맹점 비공개",
+        )
+        self.assertEqual(result["artifacts"]["adult_privacy"]["policy"]["scope"], "private")
+
+    def test_elder_parent_can_see_own_suspicious_transaction_detail(self):
+        result = orchestrate("parent_01")
+        parent_alert = result["artifacts"]["parent_alert"]
+
+        self.assertEqual(parent_alert["policy"]["scope"], "owner")
+        self.assertEqual(parent_alert["redacted_transaction"]["amount"], 2_900_000)
+        self.assertEqual(parent_alert["redacted_transaction"]["merchant"], "낯선 개인 수취인")
+
+    def test_adult_child_owner_view_is_not_blocked_for_own_data(self):
+        result = orchestrate("child_20")
+        adult_privacy = result["artifacts"]["adult_privacy"]
+
+        self.assertEqual(adult_privacy["policy"]["scope"], "owner")
+        self.assertIn("본인 소비내역", adult_privacy["message"])
+
+    def test_minor_child_gets_owner_scope_for_own_coaching(self):
+        result = orchestrate("child_10")
+        child_coach = result["artifacts"]["child_coach"]
+
+        self.assertEqual(child_coach["policy"]["scope"], "owner")
+        self.assertIn("편의점 지출", child_coach["message"])
+
+    def test_all_personas_return_expected_agent_trace_shape(self):
+        for requester_id in ["admin_01", "parent_01", "child_20", "child_10"]:
+            with self.subTest(requester_id=requester_id):
+                result = orchestrate(requester_id)
+                self.assertEqual(result["trace"][0]["phase"], "plan")
+                self.assertEqual(result["trace"][0]["handoff_to"], "LifeStageRouter")
+                self.assertTrue(result["agent_graph"]["agents"])
+                self.assertTrue(result["execution_plan"])
+                self.assertTrue(result["decision_summary"]["urgent_alerts"])
+
+
+if __name__ == "__main__":
+    unittest.main()

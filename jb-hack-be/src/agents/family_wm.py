@@ -1,0 +1,347 @@
+import json
+
+from src.core.config import GEMMA_BASE_URL, GEMMA_MODEL
+from src.core.data_store import append_reflection, load_demo_data, load_persona_seeds, relevant_memories
+from src.core.llm_client import call_gemma
+from src.core.policy import policy_decision, redact_transaction
+from src.core.trace import add_trace
+from src.tools.financial_tools import (
+    adult_child_privacy_message,
+    child_allowance_coaching,
+    family_wm_overview,
+    fraud_score,
+    health_insurance_risk,
+    manager_retirement_impact,
+    money_band,
+    transaction_by_id,
+)
+
+
+AGENT_GRAPH = {
+    "orchestrator": "FamilyOrchestrator",
+    "policy_gate": "ConsentPrivacyGate",
+    "memory": "MemoryRouter",
+    "agents": [
+        {
+            "name": "FamilyWMInsightAgent",
+            "role": "가족 자산/연금/부동산을 통합 요약하고 가족 단위 리스크를 계산",
+            "inputs": ["assets", "consents", "family"],
+        },
+        {
+            "name": "ParentSafetyAgent",
+            "role": "고령 부모의 이상거래를 탐지하고 보호자 알림 초안을 생성",
+            "inputs": ["transactions", "events", "consents", "memory"],
+        },
+        {
+            "name": "HealthInsuranceRiskAgent",
+            "role": "건강/보험 데이터를 금융 부담 리스크로 연결",
+            "inputs": ["health", "insurance", "transactions"],
+        },
+        {
+            "name": "ManagerWMImpactAgent",
+            "role": "부모 부양이 관리자 은퇴 준비에 미치는 영향을 요약",
+            "inputs": ["assets", "transactions", "memory"],
+        },
+        {
+            "name": "ChildFinanceCoachAgent",
+            "role": "미성년 자녀에게 용돈 기반 금융교육 메시지를 제공",
+            "inputs": ["transactions", "events", "consents"],
+        },
+        {
+            "name": "ReflectionAgent",
+            "role": "이번 실행에서 다음 상담에 재사용할 장기 메모리를 기록",
+            "inputs": ["trace"],
+        },
+    ],
+}
+
+
+EXECUTION_PLAN = [
+    "가족 구성원과 생애주기별 데이터 요구를 라우팅한다.",
+    "민감정보는 ConsentPrivacyGate에서 먼저 접근 범위를 판정한다.",
+    "장기 메모리는 분석에는 활용하되, 응답에는 동의 범위 안에서만 노출한다.",
+    "자산/연금/부동산 통합 요약을 생성한다.",
+    "고령 부모의 이상거래 위험을 탐지하고 보호자 알림을 작성한다.",
+    "건강/보험 데이터를 재무 부담 리스크로 연결한다.",
+    "관리자 은퇴 준비에 미치는 영향을 요약한다.",
+    "성인 자녀 상세 소비내역은 차단하고 동의 요청으로 전환한다.",
+    "10대 자녀에게 용돈 코칭 메시지를 제공한다.",
+    "실행 결과를 reflection memory로 저장한다.",
+]
+
+
+def family_wm_agent(data, trace, requester_id):
+    overview = family_wm_overview(data)
+    add_trace(
+        trace,
+        "FamilyWMInsightAgent",
+        "integrate_asset_pension_real_estate",
+        {"requester_id": requester_id, "data_sources": ["assets", "transactions", "consents"]},
+        overview,
+    )
+    return overview
+
+
+def parent_safety_agent(data, trace, requester_id, parent_id):
+    event = next(event for event in data["events"] if event["id"] == "evt_001")
+    tx = transaction_by_id(data, event["related_tx_id"])
+    score, reasons = fraud_score(tx)
+
+    policy = policy_decision(data, requester_id, parent_id, "fraud_alert", "guardian_safety")
+    redacted_tx = redact_transaction(tx, policy["scope"])
+
+    fallback = (
+        "보호자님, 최근 부모님 계좌에서 낯선 수취인에게 고액 이체 시도가 감지되었습니다. "
+        "상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다."
+    )
+    message, source = call_gemma(
+        "보호자에게 보낼 의심 거래 알림을 한국어로 2문장 작성하세요.",
+        json.dumps(
+            {
+                "risk_score": score,
+                "risk_reasons": reasons,
+                "privacy_scope": policy["scope"],
+                "redacted_transaction": redacted_tx,
+            },
+            ensure_ascii=False,
+        ),
+        fallback,
+    )
+
+    add_trace(
+        trace,
+        "ParentSafetyAgent",
+        "fraud_score",
+        {"tx_id": tx["id"], "reasons": reasons, "score": score},
+        {"risk_level": "high" if score >= 0.75 else "medium"},
+        handoff_to="ConsentPrivacyGate",
+    )
+    add_trace(
+        trace,
+        "ConsentPrivacyGate",
+        "apply_alert_policy",
+        policy,
+        {"redacted_transaction": redacted_tx, "message_source": source},
+    )
+
+    return {
+        "risk_score": score,
+        "risk_reasons": reasons,
+        "policy": policy,
+        "redacted_transaction": redacted_tx,
+        "guardian_alert": message,
+    }
+
+
+def health_insurance_agent(data, trace, requester_id, parent_id):
+    policy = policy_decision(data, requester_id, parent_id, "asset_detail", "family_wm")
+    risk = health_insurance_risk(data, parent_id)
+    if not policy["summary_allowed"] and not policy["alert_allowed"]:
+        risk = {"risk_level": "hidden", "summary": "건강/보험 연계 리스크는 동의 범위 밖입니다."}
+
+    add_trace(
+        trace,
+        "HealthInsuranceRiskAgent",
+        "link_health_insurance_finance",
+        {"policy": policy, "data_sources": ["health", "insurance", "transactions"]},
+        risk,
+    )
+    return risk
+
+
+def manager_wm_agent(data, trace, requester_id, parent_id):
+    policy = policy_decision(data, requester_id, parent_id, "asset_detail", "family_wm")
+    impact = manager_retirement_impact(data, parent_id)
+    if policy["detail_allowed"]:
+        result = impact
+    elif policy["summary_allowed"]:
+        result = {
+            "saving_drop_band": impact["saving_drop_band"],
+            "summary": impact["summary"],
+            "redaction": "부모님 의료비 상세 금액과 계산값은 비공개 처리됨",
+        }
+    else:
+        result = {"summary": "부모님 관련 재무 영향은 동의 범위 밖입니다."}
+
+    add_trace(
+        trace,
+        "ManagerWMImpactAgent",
+        "estimate_retirement_impact",
+        {"policy": policy},
+        result,
+    )
+    return result
+
+
+def adult_child_privacy_agent(data, trace, requester_id, child_id):
+    policy = policy_decision(data, requester_id, child_id, "spending_detail", "family_wm")
+    if policy["detail_allowed"]:
+        message = "본인 소비내역은 본인 화면에서 확인할 수 있습니다. 가족에게 공유하려면 별도 동의 설정이 필요합니다."
+        allowed = True
+    else:
+        message = adult_child_privacy_message()
+        allowed = False
+    add_trace(
+        trace,
+        "ConsentPrivacyGate",
+        "block_adult_child_detail",
+        policy,
+        {"allowed": allowed, "message": message},
+    )
+    return {"policy": policy, "message": message}
+
+
+def child_coach_agent(data, trace, requester_id, child_id):
+    event = next(event for event in data["events"] if event["id"] == "evt_003")
+    tx = transaction_by_id(data, event["related_tx_id"])
+    policy = policy_decision(data, requester_id, child_id, "allowance_coaching", "education")
+    message = child_allowance_coaching(tx)
+
+    add_trace(
+        trace,
+        "ChildFinanceCoachAgent",
+        "allowance_coaching",
+        {"policy": policy, "tx_category": tx["category"], "tx_amount_band": money_band(tx["amount"])},
+        {"message": message},
+    )
+    return {"policy": policy, "message": message}
+
+
+def reflection_agent(trace):
+    content = (
+        "이번 실행에서는 고령 부모의 의심 이체 이벤트를 보호자에게 알리되, "
+        "정확한 금액과 수취인은 숨기는 운영 원칙을 장기 기억으로 강화했다."
+    )
+    reflection = append_reflection(content, [item["id"] for item in trace])
+    add_trace(
+        trace,
+        "ReflectionAgent",
+        "write_memory",
+        {"trace_count": len(trace)},
+        reflection,
+        phase="reflect",
+    )
+    return reflection
+
+
+def build_lifecycle_routes(data):
+    return {
+        member["id"]: {
+            "name": member["name"],
+            "role": member["role"],
+            "life_stage": member["life_stage"],
+            "data_needs": member["data_needs"],
+            "intervention_style": member["intervention_style"],
+        }
+        for member in data["family"]
+    }
+
+
+def build_decision_summary(parent_alert, health_insurance, wm_impact, adult_privacy, child_coach):
+    return {
+        "urgent_alerts": [
+            {
+                "subject_id": "parent_01",
+                "level": "high" if parent_alert["risk_score"] >= 0.75 else "medium",
+                "reason": ", ".join(parent_alert["risk_reasons"]),
+                "privacy_scope": parent_alert["policy"]["scope"],
+            }
+        ],
+        "privacy_blocks": [
+            {
+                "subject_id": "child_20",
+                "reason": adult_privacy["message"],
+                "scope": adult_privacy["policy"]["scope"],
+            }
+        ],
+        "family_actions": [
+            health_insurance["summary"],
+            wm_impact["summary"],
+            child_coach["message"],
+        ],
+    }
+
+
+def orchestrate(requester_id="admin_01"):
+    data = load_demo_data()
+    persona_seed_info = load_persona_seeds()
+    trace = []
+    lifecycle_routes = build_lifecycle_routes(data)
+
+    add_trace(
+        trace,
+        "FamilyOrchestrator",
+        "plan",
+        {"requester_id": requester_id},
+        {"steps": EXECUTION_PLAN},
+        phase="plan",
+        handoff_to="LifeStageRouter",
+    )
+    add_trace(
+        trace,
+        "LifeStageRouter",
+        "route_by_member_lifecycle",
+        {
+            "members": list(lifecycle_routes.keys()),
+            "persona_seed_source": persona_seed_info.get("source"),
+            "persona_seed_counts": persona_seed_info.get("bucket_counts", {}),
+        },
+        lifecycle_routes,
+        phase="route",
+        handoff_to="MemoryRouter",
+    )
+
+    parent_memories = relevant_memories(data, "parent_01", include_private=True)
+    add_trace(
+        trace,
+        "MemoryRouter",
+        "retrieve_scoped_memory",
+        {"owner_id": "parent_01", "include_private_for_analysis": True},
+        {"memory_ids": [memory["id"] for memory in parent_memories]},
+        phase="retrieve",
+        handoff_to="FamilyWMInsightAgent",
+    )
+
+    family_overview = family_wm_agent(data, trace, requester_id)
+    parent_alert = parent_safety_agent(data, trace, requester_id, "parent_01")
+    health_insurance = health_insurance_agent(data, trace, requester_id, "parent_01")
+    wm_impact = manager_wm_agent(data, trace, requester_id, "parent_01")
+    adult_privacy = adult_child_privacy_agent(data, trace, requester_id, "child_20")
+    child_coach = child_coach_agent(data, trace, requester_id, "child_10")
+    reflection = reflection_agent(trace)
+
+    decision_summary = build_decision_summary(parent_alert, health_insurance, wm_impact, adult_privacy, child_coach)
+
+    return {
+        "service": "우리 가족 안심금융 Agent",
+        "model": GEMMA_MODEL,
+        "llm_base_url": GEMMA_BASE_URL,
+        "agent_framework": "custom_lightweight_orchestration",
+        "agent_graph": AGENT_GRAPH,
+        "execution_plan": EXECUTION_PLAN,
+        "decision_summary": decision_summary,
+        "answer": {
+            "family_wm_overview": family_overview["summary"],
+            "guardian_alert": parent_alert["guardian_alert"],
+            "health_insurance_risk": health_insurance["summary"],
+            "manager_wm_summary": wm_impact["summary"],
+            "adult_child_privacy": adult_privacy["message"],
+            "teen_coaching": child_coach["message"],
+            "reflection": reflection["content"],
+        },
+        "lifecycle_routes": lifecycle_routes,
+        "persona_seed_summary": {
+            "source": persona_seed_info.get("source"),
+            "bucket_counts": persona_seed_info.get("bucket_counts", {}),
+            "seed_count": len(persona_seed_info.get("seeds", [])),
+        },
+        "artifacts": {
+            "family_overview": family_overview,
+            "parent_alert": parent_alert,
+            "health_insurance": health_insurance,
+            "wm_impact": wm_impact,
+            "adult_privacy": adult_privacy,
+            "child_coach": child_coach,
+        },
+        "trace": trace,
+    }

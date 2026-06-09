@@ -1,0 +1,231 @@
+{
+  "family": [
+    {
+      "id": "admin_01",
+      "name": "김민재",
+      "age": 48,
+      "role": "family_manager",
+      "life_stage": "middle_age_manager",
+      "data_needs": ["cashflow", "loan", "education_cost", "parent_support", "retirement_saving"],
+      "intervention_style": "risk_summary_and_decision_support",
+      "profile": "부모님 부양, 자녀 교육비, 본인 은퇴 준비를 동시에 걱정하는 40대 직장인"
+    },
+    {
+      "id": "parent_01",
+      "name": "이영숙",
+      "age": 74,
+      "role": "elder_parent",
+      "life_stage": "elder_parent",
+      "data_needs": ["pension", "medical_spend", "fixed_cost", "fraud_event"],
+      "intervention_style": "easy_explanation_and_guardian_alert",
+      "profile": "연금 생활자. 모바일 금융 사용이 익숙하지 않고 보이스피싱 문자에 취약함"
+    },
+    {
+      "id": "child_20",
+      "name": "김서윤",
+      "age": 22,
+      "role": "adult_child",
+      "life_stage": "young_adult",
+      "data_needs": ["income", "savings_rate", "card_spend", "subscription", "credit"],
+      "intervention_style": "self_coaching_and_consent_first",
+      "profile": "대학생. 첫 신용카드 사용 후 외식과 구독 지출이 늘고 있음"
+    },
+    {
+      "id": "child_10",
+      "name": "김도현",
+      "age": 16,
+      "role": "minor_child",
+      "life_stage": "teen",
+      "data_needs": ["allowance", "spend_category", "mission_progress", "fraud_education"],
+      "intervention_style": "education_mission_and_guardian_summary",
+      "profile": "고등학생. 용돈과 간식비를 관리하며 금융교육이 필요한 단계"
+    }
+  ],
+  "consents": [
+    {
+      "subject_id": "parent_01",
+      "requester_id": "admin_01",
+      "data_type": "fraud_alert",
+      "purpose": "guardian_safety",
+      "scope": "alert_only"
+    },
+    {
+      "subject_id": "parent_01",
+      "requester_id": "admin_01",
+      "data_type": "asset_detail",
+      "purpose": "family_wm",
+      "scope": "summary_only"
+    },
+    {
+      "subject_id": "child_20",
+      "requester_id": "admin_01",
+      "data_type": "spending_detail",
+      "purpose": "family_wm",
+      "scope": "private"
+    },
+    {
+      "subject_id": "child_10",
+      "requester_id": "admin_01",
+      "data_type": "allowance_coaching",
+      "purpose": "education",
+      "scope": "guardian_summary"
+    }
+  ],
+  "memories": [
+    {
+      "id": "mem_001",
+      "owner_id": "parent_01",
+      "scope": "private",
+      "type": "profile",
+      "tags": ["easy_explanation", "elder_parent"],
+      "content": "이영숙님은 어려운 금융 용어보다 짧고 쉬운 안내 문구를 선호한다.",
+      "importance": 0.8
+    },
+    {
+      "id": "mem_002",
+      "owner_id": "admin_01",
+      "scope": "private",
+      "type": "profile",
+      "tags": ["retirement", "sandwich_generation"],
+      "content": "김민재님은 부모님 의료비 지원이 본인 은퇴 저축에 미칠 영향을 자주 확인한다.",
+      "importance": 0.75
+    },
+    {
+      "id": "mem_003",
+      "owner_id": "child_20",
+      "scope": "private",
+      "type": "profile",
+      "tags": ["adult_privacy", "spending"],
+      "content": "김서윤님은 성인 가족 구성원으로 상세 소비내역을 본인 동의 없이 공유하지 않는다.",
+      "importance": 0.9
+    }
+  ],
+  "transactions": [
+    {
+      "id": "tx_001",
+      "owner_id": "parent_01",
+      "date": "2026-06-08",
+      "amount": 2900000,
+      "merchant": "낯선 개인 수취인",
+      "category": "transfer",
+      "channel": "mobile",
+      "is_new_recipient": true,
+      "memo": "문자 링크 안내 후 이체 시도"
+    },
+    {
+      "id": "tx_002",
+      "owner_id": "parent_01",
+      "date": "2026-06-04",
+      "amount": 420000,
+      "merchant": "동네 병원",
+      "category": "medical",
+      "channel": "card",
+      "is_new_recipient": false,
+      "memo": "정기 진료비"
+    },
+    {
+      "id": "tx_003",
+      "owner_id": "child_20",
+      "date": "2026-06-07",
+      "amount": 188000,
+      "merchant": "외식/카페",
+      "category": "food",
+      "channel": "card",
+      "is_new_recipient": false,
+      "memo": "주간 외식비 증가"
+    },
+    {
+      "id": "tx_004",
+      "owner_id": "child_10",
+      "date": "2026-06-05",
+      "amount": 31000,
+      "merchant": "편의점",
+      "category": "snack",
+      "channel": "allowance",
+      "is_new_recipient": false,
+      "memo": "용돈 지출"
+    }
+  ],
+  "assets": [
+    {
+      "owner_id": "admin_01",
+      "type": "retirement_saving",
+      "label": "개인형 IRP",
+      "amount": 42000000,
+      "visibility": "private"
+    },
+    {
+      "owner_id": "admin_01",
+      "type": "real_estate_debt",
+      "label": "주택담보대출 잔액",
+      "amount": 185000000,
+      "visibility": "private"
+    },
+    {
+      "owner_id": "parent_01",
+      "type": "pension_income",
+      "label": "국민연금/기초연금 월수령",
+      "amount": 980000,
+      "visibility": "summary_only"
+    },
+    {
+      "owner_id": "parent_01",
+      "type": "real_estate",
+      "label": "거주 부동산",
+      "amount": 320000000,
+      "visibility": "private"
+    },
+    {
+      "owner_id": "child_20",
+      "type": "youth_saving",
+      "label": "청년 자산형성 저축",
+      "amount": 3600000,
+      "visibility": "private"
+    }
+  ],
+  "health": [
+    {
+      "owner_id": "parent_01",
+      "type": "medical_spend_trend",
+      "level": "rising",
+      "description": "최근 3개월 병원/약국 지출이 증가 추세"
+    }
+  ],
+  "insurance": [
+    {
+      "owner_id": "parent_01",
+      "type": "medical_insurance",
+      "coverage": "basic",
+      "gap": "간병/장기요양 보장 부족 가능성"
+    },
+    {
+      "owner_id": "admin_01",
+      "type": "income_protection",
+      "coverage": "medium",
+      "gap": "부모 부양비 증가 대비 비상자금 보강 필요"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_001",
+      "subject_id": "parent_01",
+      "type": "fraud_risk",
+      "description": "문자 링크 안내 직후 낯선 수취인에게 고액 이체 시도",
+      "related_tx_id": "tx_001"
+    },
+    {
+      "id": "evt_002",
+      "subject_id": "child_20",
+      "type": "privacy_request",
+      "description": "관리자가 성인 자녀의 상세 소비내역 확인을 요청",
+      "related_tx_id": "tx_003"
+    },
+    {
+      "id": "evt_003",
+      "subject_id": "child_10",
+      "type": "allowance_coaching",
+      "description": "10대 자녀의 편의점 지출이 이번 주 목표보다 높음",
+      "related_tx_id": "tx_004"
+    }
+  ]
+}
