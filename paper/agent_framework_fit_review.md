@@ -1,6 +1,6 @@
 # Agent Framework Fit Review
 
-검토 목적: “우리 가족 안심금융 Agent”가 대회 요구사항을 충족할 만큼 Agent 구조를 갖췄는지 확인하고, Hermes/Letta/LangGraph/AutoGen/CrewAI에서 실제로 가져올 설계 요소를 정리한다.
+검토 목적: “우리 가족 안심금융 Agent”가 대회 요구사항을 충족할 만큼 Agent 구조를 갖췄는지 확인하고, Hermes/OpenClaw/Letta/LangGraph/AutoGen/CrewAI에서 실제로 가져올 설계 요소를 정리한다.
 
 참고 저장소는 `agents/reference_repos/` 아래에 shallow clone 했고, GitHub 제출물에는 포함하지 않도록 `.gitignore`에 제외했다.
 
@@ -51,7 +51,40 @@ Hermes Agent는 단순 챗봇보다 운영형 개인 agent OS에 가깝다.
 
 2~3일 MVP에서는 복잡도가 이득보다 크다.
 
-## 3. Letta에서 가져올 것
+## 3. OpenClaw에서 가져올 것
+
+OpenClaw는 Hermes보다 “개인 비서 + 로컬 우선 게이트웨이 + 채널/디바이스 라우팅” 색이 강하다.
+
+확인한 구조:
+
+- `README.md`: local-first gateway, multi-channel inbox, multi-agent routing, tools, skills, cron, security defaults 강조
+- `AGENTS.md`: core/plugin/SDK/channel/agent owner boundary와 보안·호환성 규칙이 매우 상세함
+- `skills/`: `SKILL.md` 기반 절차 지식 번들
+- `extensions/`: provider, channel, memory, browser, device, MCP, diagnostics 등 capability plugin
+- `extensions/active-memory`: 대화 전 blocking memory sub-agent를 실행해 관련 기억만 prompt에 주입
+- `extensions/memory-core`: memory index, FTS, embedding, temporal decay, session visibility, recall tracking
+- `extensions/memory-wiki`: markdown/wiki/Obsidian 스타일 장기 지식 저장과 유지
+
+우리 MVP에 바로 적용할 요소:
+
+- **Local-first control plane**: 실제 배포를 하지 않아도 FastAPI backend를 agent control plane으로 설명할 수 있다.
+- **Multi-agent routing**: OpenClaw처럼 채널/세션별 agent를 분리하듯, 우리는 가족 구성원별 requester와 consent scope로 agent 실행 경로를 분리한다.
+- **Session isolation**: 가족 관리자, 부모, 성인 자녀, 미성년 자녀 요청을 같은 데이터로 돌리더라도 결과 공개 범위가 달라져야 한다.
+- **Security defaults**: 외부 채널 연결보다 먼저 pairing/allowlist/sandbox 같은 안전 기본값을 둔다는 관점은 가족 금융에 그대로 맞다.
+- **Active Memory**: 매 응답 전에 무조건 모든 장기기억을 넣지 않고, 제한된 memory sub-agent가 필요한 기억만 찾아 넣는 방식은 우리 `MemoryRouter` 고도화 방향이다.
+- **Prompt files**: `AGENTS.md`, `SOUL.md`, `TOOLS.md`처럼 역할/성격/도구 설명을 분리하는 방식은 추후 `family_policy.md`, `financial_tools.md`, `persona_memory.md`로 확장 가능하다.
+
+이번 해커톤에서 버릴 요소:
+
+- WhatsApp/Telegram/Slack/Discord 같은 실제 gateway 채널
+- companion app, voice wake, live canvas
+- plugin marketplace/ClawHub
+- memory embedding index와 wiki vault 전체 구현
+- nested agent hierarchy
+
+OpenClaw의 Vision 문서도 “heavy orchestration layers”와 “manager-of-managers/nested planner trees”를 기본 구조로 삼지 않는다고 선을 긋는다. 이 점은 우리 결정과 같다. 2~3일 MVP에서는 거대한 agent framework보다 **작고 명시적인 orchestration + trace + privacy gate**가 더 낫다.
+
+## 4. Letta에서 가져올 것
 
 Letta는 장기 메모리 관점이 가장 직접적이다.
 
@@ -72,7 +105,7 @@ Letta는 장기 메모리 관점이 가장 직접적이다.
 
 핵심은 “기억을 많이 저장”이 아니라 **누구에게 어떤 기억을 보여줄 수 있는지**다.
 
-## 4. LangGraph에서 가져올 것
+## 5. LangGraph에서 가져올 것
 
 LangGraph는 장기 실행, 상태, human-in-the-loop, trace에 강하다.
 
@@ -85,7 +118,7 @@ LangGraph는 장기 실행, 상태, human-in-the-loop, trace에 강하다.
 
 추후 확장 시 LangGraph로 옮긴다면 node는 현재 agent 함수와 거의 1:1로 대응된다.
 
-## 5. AutoGen에서 가져올 것
+## 6. AutoGen에서 가져올 것
 
 AutoGen은 현재 maintenance mode라 새 프로젝트 기반으로 삼기엔 애매하다. 그래도 multi-agent 패턴은 참고 가치가 있다.
 
@@ -100,7 +133,7 @@ AutoGen은 현재 maintenance mode라 새 프로젝트 기반으로 삼기엔 �
 - agent끼리 자유 토론하게 두면 금융/세무 도메인에서는 책임소재와 설명가능성이 흐려진다.
 - 우리 MVP에서는 토론형보다 **정책 게이트가 있는 순차 오케스트레이션**이 맞다.
 
-## 6. CrewAI에서 가져올 것
+## 7. CrewAI에서 가져올 것
 
 CrewAI는 `Crews`와 `Flows`를 구분한다.
 
@@ -113,7 +146,7 @@ CrewAI는 `Crews`와 `Flows`를 구분한다.
 - agent output은 trace와 artifact로 남긴다.
 - 관찰 가능성을 발표 포인트로 삼는다.
 
-## 7. 현재 구현이 감당할 수 있는 범위
+## 8. 현재 구현이 감당할 수 있는 범위
 
 감당 가능:
 
@@ -137,7 +170,7 @@ CrewAI는 `Crews`와 `Flows`를 구분한다.
 - 법적 효력이 있는 동의 관리
 - 실제 가족관계 분쟁 조정
 
-## 8. 주요 기능 재정의
+## 9. 주요 기능 재정의
 
 이번 서비스의 주요 기능은 다음 6개로 정리하는 것이 좋다.
 
@@ -159,6 +192,6 @@ CrewAI는 `Crews`와 `Flows`를 구분한다.
 6. **Long-term Memory Reflection Agent**
    다음 상담에 재사용할 선호, 위험 이벤트, 공개 범위 이력을 저장한다.
 
-## 9. 발표용 한 줄
+## 10. 발표용 한 줄
 
-> Hermes/Letta식 장기 메모리와 LangGraph/CrewAI식 통제형 오케스트레이션을 경량 구현해, 가족 구성원별 동의 범위 안에서 생애주기 금융 리스크를 탐지하고 상담/알림/교육 행동으로 연결하는 Family LifeLong WM Agent입니다.
+> Hermes/OpenClaw/Letta식 장기 메모리와 세션 격리, LangGraph/CrewAI식 통제형 오케스트레이션을 경량 구현해, 가족 구성원별 동의 범위 안에서 생애주기 금융 리스크를 탐지하고 상담/알림/교육 행동으로 연결하는 Family LifeLong WM Agent입니다.
