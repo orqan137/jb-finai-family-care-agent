@@ -28,5 +28,8 @@ agents/reference_repos/
 *.log
 *.tmp
 *.bak
+~$*
 .DS_Store
 Thumbs.db
+
+submission/drafts/ppt_v2_preview/
