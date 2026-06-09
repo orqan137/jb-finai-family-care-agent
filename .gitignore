@@ -23,6 +23,8 @@ paper/_live*
 paper/_hackathon*.js
 paper/_live_downloads/
 
+agents/reference_repos/
+
 *.log
 *.tmp
 *.bak

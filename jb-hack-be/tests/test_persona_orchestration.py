@@ -8,7 +8,7 @@ class PersonaOrchestrationTest(unittest.TestCase):
         result = orchestrate("admin_01")
 
         self.assertEqual(result["agent_framework"], "custom_lightweight_orchestration")
-        self.assertEqual(len(result["trace"]), 11)
+        self.assertEqual(len(result["trace"]), 12)
         self.assertEqual(result["artifacts"]["parent_alert"]["policy"]["scope"], "alert_only")
         self.assertEqual(result["artifacts"]["parent_alert"]["redacted_transaction"]["amount"], "고액")
         self.assertEqual(
@@ -16,6 +16,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
             "수취인/가맹점 비공개",
         )
         self.assertEqual(result["artifacts"]["adult_privacy"]["policy"]["scope"], "private")
+        self.assertEqual(result["artifacts"]["estate_tax"]["risk_level"], "medium_high")
+        self.assertIn("세액 확정 계산이 아니라", result["artifacts"]["estate_tax"]["summary"])
 
     def test_elder_parent_can_see_own_suspicious_transaction_detail(self):
         result = orchestrate("parent_01")
@@ -48,6 +50,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
                 self.assertTrue(result["agent_graph"]["agents"])
                 self.assertTrue(result["execution_plan"])
                 self.assertTrue(result["decision_summary"]["urgent_alerts"])
+                self.assertIn("estate_tax", result["artifacts"])
+                self.assertNotIn("확정 세액", result["answer"]["estate_tax_readiness"])
 
 
 if __name__ == "__main__":

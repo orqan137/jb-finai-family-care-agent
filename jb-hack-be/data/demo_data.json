@@ -205,6 +205,23 @@
       "gap": "부모 부양비 증가 대비 비상자금 보강 필요"
     }
   ],
+  "estate_planning": [
+    {
+      "owner_id": "parent_01",
+      "has_will": false,
+      "beneficiaries": ["admin_01", "sibling_01"],
+      "gift_history": [
+        {
+          "recipient_id": "admin_01",
+          "year": 2024,
+          "amount": 20000000,
+          "purpose": "주택 자금 일부 지원"
+        }
+      ],
+      "missing_documents": ["가족관계증명서", "부동산 등기부등본", "최근 증여 내역 확인"],
+      "notes": "부모님 동의 없이는 상세 자산과 배분 계획을 가족에게 공개하지 않는다."
+    }
+  ],
   "events": [
     {
       "id": "evt_001",

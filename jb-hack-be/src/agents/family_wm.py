@@ -8,6 +8,7 @@ from src.core.trace import add_trace
 from src.tools.financial_tools import (
     adult_child_privacy_message,
     child_allowance_coaching,
+    estate_tax_readiness,
     family_wm_overview,
     fraud_score,
     health_insurance_risk,
@@ -43,6 +44,11 @@ AGENT_GRAPH = {
             "inputs": ["assets", "transactions", "memory"],
         },
         {
+            "name": "EstateTaxReadinessAgent",
+            "role": "상속/증여 세액 확정이 아니라 사전 준비 리스크와 상담 필요성을 점검",
+            "inputs": ["assets", "estate_planning", "consents"],
+        },
+        {
             "name": "ChildFinanceCoachAgent",
             "role": "미성년 자녀에게 용돈 기반 금융교육 메시지를 제공",
             "inputs": ["transactions", "events", "consents"],
@@ -64,6 +70,7 @@ EXECUTION_PLAN = [
     "고령 부모의 이상거래 위험을 탐지하고 보호자 알림을 작성한다.",
     "건강/보험 데이터를 재무 부담 리스크로 연결한다.",
     "관리자 은퇴 준비에 미치는 영향을 요약한다.",
+    "상속/증여는 확정 세액 계산이 아니라 준비 리스크와 전문가 연결 필요성을 점검한다.",
     "성인 자녀 상세 소비내역은 차단하고 동의 요청으로 전환한다.",
     "10대 자녀에게 용돈 코칭 메시지를 제공한다.",
     "실행 결과를 reflection memory로 저장한다.",
@@ -173,6 +180,33 @@ def manager_wm_agent(data, trace, requester_id, parent_id):
     return result
 
 
+def estate_tax_readiness_agent(data, trace, requester_id, parent_id):
+    policy = policy_decision(data, requester_id, parent_id, "asset_detail", "family_wm")
+    readiness = estate_tax_readiness(data, parent_id)
+    if not policy["summary_allowed"] and not policy["alert_allowed"]:
+        readiness = {
+            "risk_level": "hidden",
+            "summary": "상속/증여 준비 리스크는 부모님 동의 범위 밖이므로 공개하지 않습니다.",
+            "risk_tags": [],
+            "recommended_actions": ["부모님 본인 화면에서 공유 동의를 먼저 요청합니다."],
+            "disclaimer": "세법 판단과 세액 계산은 대회 MVP 범위에서 확정 제공하지 않습니다.",
+        }
+    elif not policy["detail_allowed"]:
+        readiness = {
+            **readiness,
+            "redaction": "상세 자산 금액과 상속인별 배분 정보는 비공개이며 리스크 요약만 제공합니다.",
+        }
+
+    add_trace(
+        trace,
+        "EstateTaxReadinessAgent",
+        "triage_estate_and_gift_tax_readiness",
+        {"policy": policy, "data_sources": ["assets", "estate_planning", "consents"]},
+        readiness,
+    )
+    return readiness
+
+
 def adult_child_privacy_agent(data, trace, requester_id, child_id):
     policy = policy_decision(data, requester_id, child_id, "spending_detail", "family_wm")
     if policy["detail_allowed"]:
@@ -237,7 +271,7 @@ def build_lifecycle_routes(data):
     }
 
 
-def build_decision_summary(parent_alert, health_insurance, wm_impact, adult_privacy, child_coach):
+def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach):
     return {
         "urgent_alerts": [
             {
@@ -257,6 +291,7 @@ def build_decision_summary(parent_alert, health_insurance, wm_impact, adult_priv
         "family_actions": [
             health_insurance["summary"],
             wm_impact["summary"],
+            estate_tax["summary"],
             child_coach["message"],
         ],
     }
@@ -306,11 +341,12 @@ def orchestrate(requester_id="admin_01"):
     parent_alert = parent_safety_agent(data, trace, requester_id, "parent_01")
     health_insurance = health_insurance_agent(data, trace, requester_id, "parent_01")
     wm_impact = manager_wm_agent(data, trace, requester_id, "parent_01")
+    estate_tax = estate_tax_readiness_agent(data, trace, requester_id, "parent_01")
     adult_privacy = adult_child_privacy_agent(data, trace, requester_id, "child_20")
     child_coach = child_coach_agent(data, trace, requester_id, "child_10")
     reflection = reflection_agent(trace)
 
-    decision_summary = build_decision_summary(parent_alert, health_insurance, wm_impact, adult_privacy, child_coach)
+    decision_summary = build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach)
 
     return {
         "service": "우리 가족 안심금융 Agent",
@@ -325,6 +361,7 @@ def orchestrate(requester_id="admin_01"):
             "guardian_alert": parent_alert["guardian_alert"],
             "health_insurance_risk": health_insurance["summary"],
             "manager_wm_summary": wm_impact["summary"],
+            "estate_tax_readiness": estate_tax["summary"],
             "adult_child_privacy": adult_privacy["message"],
             "teen_coaching": child_coach["message"],
             "reflection": reflection["content"],
@@ -340,6 +377,7 @@ def orchestrate(requester_id="admin_01"):
             "parent_alert": parent_alert,
             "health_insurance": health_insurance,
             "wm_impact": wm_impact,
+            "estate_tax": estate_tax,
             "adult_privacy": adult_privacy,
             "child_coach": child_coach,
         },

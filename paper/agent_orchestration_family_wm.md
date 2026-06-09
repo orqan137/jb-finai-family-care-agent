@@ -40,6 +40,7 @@ FamilyOrchestrator
  -> ConsentPrivacyGate
  -> HealthInsuranceRiskAgent
  -> ManagerWMImpactAgent
+ -> EstateTaxReadinessAgent
  -> ConsentPrivacyGate
  -> ChildFinanceCoachAgent
  -> ReflectionAgent
@@ -65,6 +66,7 @@ FamilyOrchestrator
 | `ConsentPrivacyGate` | 가족 간 공유 가능 범위 판단 | 허용/차단/마스킹 결과 |
 | `HealthInsuranceRiskAgent` | 건강/보험 정보를 재무 리스크와 연결 | 보험 공백/의료비 리스크 |
 | `ManagerWMImpactAgent` | 부모 부양이 관리자 은퇴 준비에 미치는 영향 계산 | 은퇴저축 영향 요약 |
+| `EstateTaxReadinessAgent` | 상속/증여 확정 세액이 아니라 준비 리스크와 상담 필요성 점검 | 상속/증여 준비 체크리스트 |
 | `ChildFinanceCoachAgent` | 미성년 자녀 용돈 코칭 | 교육형 메시지 |
 | `ReflectionAgent` | 실행 결과를 장기 메모리로 저장 | reflection item |
 
@@ -88,6 +90,7 @@ FamilyOrchestrator
 | 자산, 연금, 부동산 통합 분석 | `FamilyWMInsightAgent`가 가족 단위 요약 생성 |
 | 이상거래 탐지 및 가족/보호자 알림 | `ParentSafetyAgent`가 탐지하고 `ConsentPrivacyGate`가 마스킹 |
 | 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent`가 의료비 증가와 보험 공백 연결 |
+| 상속/증여 준비 리스크 | `EstateTaxReadinessAgent`가 세액 확정 계산이 아니라 준비서류와 상담 필요성 triage |
 | 사용자 특성별 대화/안내 방식 조정 | `LifeStageRouter`가 생애주기별 intervention style 적용 |
 | AI Agent 서비스 | agent graph, execution plan, trace, memory를 API와 UI에 노출 |
 

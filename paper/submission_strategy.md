@@ -219,6 +219,7 @@ LifeStageRouter → MemoryRouter
   - ParentSafetyAgent
   - HealthInsuranceRiskAgent
   - ManagerWMImpactAgent
+  - EstateTaxReadinessAgent
   - ChildFinanceCoachAgent
   ↓
 ConsentPrivacyGate
@@ -238,6 +239,7 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | 프라이버시 게이트 | 동의 범위에 따라 상세 정보 차단/마스킹 | consents, transaction / redacted output | policy engine | O |
 | 건강/보험 리스크 | 의료비 증가와 보험 공백 연결 | health, insurance / risk summary | rule analysis | O |
 | 은퇴 영향 요약 | 부모 지원이 관리자 은퇴 준비에 미치는 영향 계산 | assets, transactions / summary | financial tool | O |
+| 상속/증여 준비 점검 | 확정 세액 계산이 아니라 준비서류, 증여 이력, 상담 필요성 점검 | estate_planning / readiness summary | risk triage | O |
 | 자녀 코칭 | 미성년 자녀 용돈 지출 피드백 | allowance tx / coaching message | rule message | O |
 | 장기 메모리 | 실행 결과를 reflection으로 저장 | trace / memory item | JSON runtime memory | O |
 

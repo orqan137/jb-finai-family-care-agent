@@ -42,6 +42,7 @@ MemoryRouter
   - ParentSafetyAgent
   - HealthInsuranceRiskAgent
   - ManagerWMImpactAgent
+  - EstateTaxReadinessAgent
   - ChildFinanceCoachAgent
   ↓
 ConsentPrivacyGate
@@ -64,6 +65,7 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | `ParentSafetyAgent` | 고령 부모 이상거래 탐지 |
 | `HealthInsuranceRiskAgent` | 건강/보험 데이터를 재무 리스크로 연결 |
 | `ManagerWMImpactAgent` | 부모 부양이 관리자 은퇴 준비에 미치는 영향 요약 |
+| `EstateTaxReadinessAgent` | 상속/증여 확정 세액이 아니라 준비 리스크와 상담 필요성 점검 |
 | `ChildFinanceCoachAgent` | 미성년 자녀 용돈 코칭 |
 | `ConsentPrivacyGate` | 가족 간 정보 공유 범위 판정 및 마스킹 |
 | `ReflectionAgent` | 실행 결과를 장기 메모리로 저장 |
@@ -76,6 +78,7 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | 이상거래 탐지 | 낯선 수취인, 고액, 문자 링크 유입 탐지 |
 | 보호자 알림 | 민감정보를 마스킹한 알림 생성 |
 | 건강/보험 연계 | 의료비 증가와 보험 공백을 함께 분석 |
+| 상속/증여 준비 점검 | 세액 확정 계산이 아니라 준비서류, 증여 이력, 상담 필요성 triage |
 | 사용자별 적응형 안내 | 생애주기별 개입 방식 분리 |
 | 가족 프라이버시 | 성인 자녀 상세 소비내역 차단 |
 | 장기 메모리 | reflection memory 저장 |

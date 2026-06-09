@@ -9,6 +9,7 @@
 - [대회 웹사이트 확인 결과](./live_site_check.md)
 - [가족 금융 Agent 컨셉](./family_finance_agent_concept.md)
 - [Agent 오케스트레이션/장기기억 설계](./agent_orchestration_family_wm.md)
+- [Agent 프레임워크 구조 검토](./agent_framework_fit_review.md)
 - [가족 생애주기별 추가 고려사항](./family_lifecycle_considerations.md)
 - [MVP 제출 체크리스트](./mvp_submission_checklist.md)
 - [HuggingFace Persona 데이터 검토](./huggingface_persona_data_review.md)
@@ -24,13 +25,15 @@
 
 ```text
 FamilyOrchestrator
- -> ConsentPrivacyGate
+ -> LifeStageRouter
  -> MemoryRouter
+ -> FamilyWMInsightAgent
  -> ParentSafetyAgent
+ -> ConsentPrivacyGate
+ -> HealthInsuranceRiskAgent
  -> ManagerWMImpactAgent
+ -> EstateTaxReadinessAgent
  -> ChildFinanceCoachAgent
- -> RiskPrivacyCritic
- -> AlertHandoffAgent
  -> ReflectionAgent
 ```
 

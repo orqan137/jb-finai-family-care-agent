@@ -42,6 +42,18 @@ def money_band(amount):
     return "월 10만원 미만"
 
 
+def asset_amount_band(amount):
+    if amount >= 1_000_000_000:
+        return "10억원 이상"
+    if amount >= 500_000_000:
+        return "5억원 이상"
+    if amount >= 300_000_000:
+        return "3억원 이상"
+    if amount >= 100_000_000:
+        return "1억원 이상"
+    return "1억원 미만"
+
+
 def manager_retirement_impact(data, parent_id):
     medical_spend = medical_spend_for_parent(data, parent_id)
     monthly_support_estimate = medical_spend * 1.4
@@ -115,4 +127,48 @@ def health_insurance_risk(data, parent_id):
         "summary": summary,
         "insurance_gaps": gaps,
         "recommended_action": "정확한 보험 상품 추천보다는 보장 공백 평가와 전문 상담 연결을 권장합니다.",
+    }
+
+
+def estate_tax_readiness(data, parent_id):
+    parent_assets = [asset for asset in data.get("assets", []) if asset["owner_id"] == parent_id]
+    estate_items = [item for item in data.get("estate_planning", []) if item["owner_id"] == parent_id]
+    estate_profile = estate_items[0] if estate_items else {}
+
+    inheritable_asset_total = sum(
+        asset["amount"]
+        for asset in parent_assets
+        if asset["type"] in {"real_estate", "deposit", "investment", "business_asset"}
+    )
+    gift_history_total = sum(item.get("amount", 0) for item in estate_profile.get("gift_history", []))
+    missing_documents = estate_profile.get("missing_documents", [])
+    has_will = estate_profile.get("has_will", False)
+    beneficiaries = estate_profile.get("beneficiaries", [])
+
+    risk_tags = []
+    if inheritable_asset_total >= 300_000_000:
+        risk_tags.append("부동산 중심 상속재산 사전 점검 필요")
+    if gift_history_total > 0:
+        risk_tags.append("최근 증여 이력 확인 필요")
+    if not has_will:
+        risk_tags.append("유언/상속 의사 문서 미비")
+    if missing_documents:
+        risk_tags.append("상담 전 준비서류 미비")
+    if len(beneficiaries) >= 2:
+        risk_tags.append("상속인 간 정보공유 범위와 동의 필요")
+
+    risk_level = "medium_high" if len(risk_tags) >= 3 else "medium" if risk_tags else "low"
+    return {
+        "risk_level": risk_level,
+        "inheritable_asset_band": asset_amount_band(inheritable_asset_total),
+        "gift_history_total": gift_history_total,
+        "beneficiary_count": len(beneficiaries),
+        "risk_tags": risk_tags,
+        "summary": "상속/증여 세액 확정 계산이 아니라, 가족 동의와 준비서류를 기반으로 한 사전 점검 리스크입니다.",
+        "recommended_actions": [
+            "부모님 본인 동의 범위 안에서 자산 요약만 가족 관리자에게 공유",
+            "부동산, 예금, 증여 이력, 가족관계 서류를 상담 전 체크리스트로 정리",
+            "세액 산출이나 신고 판단은 세무사/전문 상담으로 연결",
+        ],
+        "disclaimer": "세법 판단과 세액 계산은 대회 MVP 범위에서 확정 제공하지 않습니다.",
     }
