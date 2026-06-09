@@ -8,7 +8,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, LifeLong WM AI Agent를 가족 �
 - `LifeStageRouter`: 청소년, 청년, 중년 관리자, 고령 부모별 라우팅
 - `ConsentPrivacyGate`: 가족 간 자산/소비 정보 접근 범위 판정
 - `MemoryRouter`: 장기 메모리 검색
-- 전문 서브에이전트: WM 요약, 이상거래, 건강/보험 리스크, 은퇴 영향, 자녀 코칭
+- 전문 서브에이전트: WM 요약, 이상거래, 건강/보험 리스크, 은퇴 영향, 은행원 handoff, 자녀 코칭
 - `ReflectionAgent`: 다음 상담에 쓸 실행 기억 저장
 
 ## 구조
@@ -84,6 +84,7 @@ GET  /memory/reflections
 | 이상거래 탐지 및 가족/보호자 알림 | `ParentSafetyAgent` + `ConsentPrivacyGate` |
 | 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` |
 | 사용자 특성별 적응형 안내 | `LifeStageRouter` + 생애주기별 메시지 |
+| 상담/영업점 연결 | `BankAdvisorHandoffAgent` + 상담 이력 공개 정책 |
 | Agent orchestration | `orchestrate()` + `agent_graph` + `trace` |
 | 장기 메모리 | `ReflectionAgent` + `runtime/memory_runtime.json` |
 

@@ -96,6 +96,7 @@ HTML = """<!doctype html>
       ["보호자 알림", "이상거래 탐지", "guardian_alert"],
       ["건강/보험 리스크", "이종 데이터 연계", "health_insurance_risk"],
       ["관리자 은퇴 영향", "샌드위치 세대", "manager_wm_summary"],
+      ["은행원 Handoff", "상담 이력/영업점 연결", "advisor_handoff"],
       ["성인 자녀 프라이버시", "동의 기반 공유", "adult_child_privacy"],
       ["10대 자녀 코칭", "적응형 안내", "teen_coaching"],
       ["Reflection Memory", "장기기억 갱신", "reflection"]

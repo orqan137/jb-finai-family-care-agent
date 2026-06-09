@@ -6,6 +6,58 @@ def transactions_for(data, owner_id):
     return [tx for tx in data["transactions"] if tx["owner_id"] == owner_id]
 
 
+def advisor_by_id(data, advisor_id):
+    return next(advisor for advisor in data.get("bank_advisors", []) if advisor["id"] == advisor_id)
+
+
+def advisor_assignment_for(data, subject_id):
+    return next(
+        (assignment for assignment in data.get("advisor_assignments", []) if assignment["subject_id"] == subject_id),
+        None,
+    )
+
+
+def consultations_for(data, subject_id):
+    return [item for item in data.get("consultations", []) if item["subject_id"] == subject_id]
+
+
+def latest_consultation(data, subject_id):
+    consultations = consultations_for(data, subject_id)
+    if not consultations:
+        return None
+    return sorted(consultations, key=lambda item: item["date"], reverse=True)[0]
+
+
+def advisor_handoff(data, subject_id):
+    assignment = advisor_assignment_for(data, subject_id)
+    if not assignment:
+        return {
+            "subject_id": subject_id,
+            "advisor": None,
+            "summary": "배정된 은행원이 없습니다. 가족 상황에 맞는 상담 채널을 먼저 배정해야 합니다.",
+            "next_action": "가족 관리자 화면에서 상담 배정을 요청합니다.",
+        }
+
+    advisor = advisor_by_id(data, assignment["advisor_id"])
+    consultation = latest_consultation(data, subject_id)
+    return {
+        "subject_id": subject_id,
+        "advisor": {
+            "id": advisor["id"],
+            "name": advisor["name"],
+            "branch": advisor["branch"],
+            "specialty": advisor["specialty"],
+            "contact_channel": advisor["contact_channel"],
+            "tone": advisor["tone"],
+        },
+        "assignment_reason": assignment["reason"],
+        "handoff_rule": assignment["handoff_rule"],
+        "latest_consultation": consultation,
+        "summary": f"{advisor['name']} 은행원이 {assignment['reason']} 관점에서 다음 상담을 이어갈 수 있습니다.",
+        "next_action": consultation["next_action"] if consultation else "첫 상담 예약을 제안합니다.",
+    }
+
+
 def fraud_score(tx):
     score = 0.0
     reasons = []

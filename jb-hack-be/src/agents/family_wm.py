@@ -7,6 +7,7 @@ from src.core.policy import policy_decision, redact_transaction
 from src.core.trace import add_trace
 from src.tools.financial_tools import (
     adult_child_privacy_message,
+    advisor_handoff,
     child_allowance_coaching,
     estate_tax_readiness,
     family_wm_overview,
@@ -55,6 +56,11 @@ AGENT_GRAPH = {
             "inputs": ["assets", "estate_planning", "consents"],
         },
         {
+            "name": "BankAdvisorHandoffAgent",
+            "role": "가족 구성원별 전담 은행원과 최근 상담 이력을 동의 범위 안에서 연결",
+            "inputs": ["bank_advisors", "advisor_assignments", "consultations", "consents"],
+        },
+        {
             "name": "ChildFinanceCoachAgent",
             "role": "미성년 자녀에게 용돈 기반 금융교육 메시지를 제공",
             "inputs": ["transactions", "events", "consents"],
@@ -77,6 +83,7 @@ EXECUTION_PLAN = [
     "건강/보험 데이터를 재무 부담 리스크로 연결한다.",
     "관리자 은퇴 준비에 미치는 영향을 요약한다.",
     "상속/증여는 확정 세액 계산이 아니라 준비 리스크와 전문가 연결 필요성을 점검한다.",
+    "전담 은행원과 최근 상담 이력을 확인하고 필요한 상담 채널로 handoff한다.",
     "성인 자녀 상세 소비내역은 차단하고 동의 요청으로 전환한다.",
     "10대 자녀에게 용돈 코칭 메시지를 제공한다.",
     "실행 결과를 reflection memory로 저장한다.",
@@ -147,6 +154,7 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
         "policy": policy,
         "redacted_transaction": redacted_tx,
         "guardian_alert": message,
+        "message_source": source,
     }
 
 
@@ -215,6 +223,73 @@ def estate_tax_readiness_agent(data, trace, requester_id, parent_id):
         readiness,
     )
     return readiness
+
+
+def redact_advisor_handoff(handoff, policy):
+    if not policy["summary_allowed"] and not policy["alert_allowed"] and not policy["detail_allowed"]:
+        return {
+            "subject_id": handoff["subject_id"],
+            "policy": policy,
+            "visible": False,
+            "summary": "상담 배정과 상담 이력은 본인 동의 범위 밖이므로 공개하지 않습니다.",
+            "next_action": "본인에게 상담 정보 공유 동의를 먼저 요청합니다.",
+        }
+
+    consultation = handoff.get("latest_consultation")
+    advisor = handoff.get("advisor")
+    result = {
+        "subject_id": handoff["subject_id"],
+        "policy": policy,
+        "visible": True,
+        "advisor": advisor,
+        "assignment_reason": handoff.get("assignment_reason"),
+        "handoff_rule": handoff.get("handoff_rule"),
+        "summary": handoff["summary"],
+        "next_action": handoff["next_action"],
+    }
+    if consultation:
+        result["latest_consultation"] = {
+            "id": consultation["id"],
+            "date": consultation["date"],
+            "channel": consultation["channel"],
+            "topic": consultation["topic"],
+            "summary": consultation["summary"],
+            "next_action": consultation["next_action"],
+            "privacy": consultation["privacy"],
+        }
+    if not policy["detail_allowed"]:
+        result["redaction"] = "상담 원문, 계좌 상세, 구체 금액은 비공개이며 상담 주제와 다음 행동만 공유됩니다."
+    return result
+
+
+def bank_advisor_handoff_agent(data, trace, requester_id):
+    subject_ids = ["parent_01", "admin_01", "child_20", "child_10"]
+    handoffs = {}
+    for subject_id in subject_ids:
+        policy = policy_decision(data, requester_id, subject_id, "advisor_consultation", "family_support")
+        handoffs[subject_id] = redact_advisor_handoff(advisor_handoff(data, subject_id), policy)
+
+    visible = [item for item in handoffs.values() if item["visible"]]
+    blocked = [subject_id for subject_id, item in handoffs.items() if not item["visible"]]
+    add_trace(
+        trace,
+        "BankAdvisorHandoffAgent",
+        "assign_and_retrieve_consultation_context",
+        {
+            "requester_id": requester_id,
+            "subjects": subject_ids,
+            "data_sources": ["bank_advisors", "advisor_assignments", "consultations", "consents"],
+        },
+        {
+            "visible_subjects": [item["subject_id"] for item in visible],
+            "blocked_subjects": blocked,
+        },
+        handoff_to="ConsentPrivacyGate",
+    )
+    return {
+        "handoffs": handoffs,
+        "summary": "전담 은행원 배정과 최근 상담 이력은 가족 구성원별 동의 범위에 맞춰 상담 주제와 다음 행동 중심으로 연결됩니다.",
+    }
 
 
 def adult_child_privacy_agent(data, trace, requester_id, child_id):
@@ -315,7 +390,16 @@ def memory_security_gate(data, trace, requester_id, owner_id, memories):
     return result
 
 
-def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach, memory_security):
+def build_decision_summary(
+    parent_alert,
+    health_insurance,
+    wm_impact,
+    estate_tax,
+    advisor_handoffs,
+    adult_privacy,
+    child_coach,
+    memory_security,
+):
     urgent_alerts = []
     if parent_alert["policy"]["alert_allowed"]:
         urgent_alerts.append(
@@ -347,7 +431,18 @@ def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax
             health_insurance["summary"],
             wm_impact["summary"],
             estate_tax["summary"],
+            advisor_handoffs["summary"],
             child_coach["message"],
+        ],
+        "advisor_handoffs": [
+            {
+                "subject_id": subject_id,
+                "visible": item["visible"],
+                "advisor": item.get("advisor", {}).get("name") if item.get("advisor") else None,
+                "next_action": item["next_action"],
+                "scope": item["policy"]["scope"],
+            }
+            for subject_id, item in advisor_handoffs["handoffs"].items()
         ],
     }
 
@@ -398,6 +493,7 @@ def orchestrate(requester_id="admin_01"):
     health_insurance = health_insurance_agent(data, trace, requester_id, "parent_01")
     wm_impact = manager_wm_agent(data, trace, requester_id, "parent_01")
     estate_tax = estate_tax_readiness_agent(data, trace, requester_id, "parent_01")
+    advisor_handoffs = bank_advisor_handoff_agent(data, trace, requester_id)
     adult_privacy = adult_child_privacy_agent(data, trace, requester_id, "child_20")
     child_coach = child_coach_agent(data, trace, requester_id, "child_10")
     reflection = reflection_agent(trace)
@@ -407,6 +503,7 @@ def orchestrate(requester_id="admin_01"):
         health_insurance,
         wm_impact,
         estate_tax,
+        advisor_handoffs,
         adult_privacy,
         child_coach,
         memory_security,
@@ -426,6 +523,7 @@ def orchestrate(requester_id="admin_01"):
             "health_insurance_risk": health_insurance["summary"],
             "manager_wm_summary": wm_impact["summary"],
             "estate_tax_readiness": estate_tax["summary"],
+            "advisor_handoff": advisor_handoffs["summary"],
             "adult_child_privacy": adult_privacy["message"],
             "teen_coaching": child_coach["message"],
             "reflection": reflection["content"],
@@ -444,6 +542,7 @@ def orchestrate(requester_id="admin_01"):
             "health_insurance": health_insurance,
             "wm_impact": wm_impact,
             "estate_tax": estate_tax,
+            "advisor_handoffs": advisor_handoffs,
             "adult_privacy": adult_privacy,
             "child_coach": child_coach,
         },

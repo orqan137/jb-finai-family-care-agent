@@ -200,20 +200,21 @@ def build_pptx():
         ("건강/보험 리스크", "의료비 증가와 보장 공백 연결"),
         ("은퇴 영향 요약", "부양비가 저축 여력에 미치는 영향"),
         ("상속 준비 점검", "세액 계산이 아닌 상담 필요성 triage"),
+        ("은행원 Handoff", "전담 직원과 상담 이력 연결"),
         ("Agent Trace", "판단 근거와 실행 로그 확인"),
     ]
     for i, (h, b) in enumerate(features):
-        x = 0.62 + (i % 4) * 3.12
-        y = 1.55 + (i // 4) * 2.05
-        fill = [SKY, MINT, AMBER, ROSE][i % 4]
-        card(s, x, y, 2.75, 1.52, fill, h, b, heading_size=14, body_size=10.5)
+        x = 0.72 + (i % 3) * 4.16
+        y = 1.45 + (i // 3) * 1.58
+        fill = [SKY, MINT, AMBER][i % 3]
+        card(s, x, y, 3.35, 1.18, fill, h, b, heading_size=13.5, body_size=9.6)
     footer(s)
 
     # 6. Data & Tech
     s = prs.slides.add_slide(blank)
     add_bg(s)
     title(s, "5. 데이터 및 기술", "합성 데이터로 시연하고, 위험 판단은 tool로 고정")
-    card(s, 0.75, 1.65, 3.1, 3.75, SKY, "Data", "NVIDIA Nemotron persona seed\n합성 가족/거래/자산\n보험·건강·상속 준비 이벤트\n실제 개인정보 없음", heading_size=18, body_size=12)
+    card(s, 0.75, 1.65, 3.1, 3.75, SKY, "Data", "NVIDIA Nemotron persona seed\n합성 가족/거래/자산\n보험·건강·상속·상담 이벤트\n실제 개인정보 없음", heading_size=18, body_size=12)
     card(s, 5.1, 1.65, 3.1, 3.75, MINT, "Backend", "FastAPI\nCustom agent graph\nGemma/vLLM endpoint\nfallback 메시지", heading_size=18, body_size=12)
     card(s, 9.45, 1.65, 3.1, 3.75, AMBER, "Guardrail", "룰 기반 risk scoring\n동의 범위 마스킹\nmemory disclosure control\nJSON trace", heading_size=18, body_size=12)
     arrow(s, 3.95, 3.52, 5.0, 3.52)
@@ -374,6 +375,7 @@ def build_docx():
         ["건강/보험 리스크", "의료비 증가와 보장 공백 연결", "health, insurance / summary", "Risk mapping", "O"],
         ["은퇴 영향 요약", "부모 부양비가 은퇴 저축 여력에 미치는 영향 band 산출", "assets, tx / saving_drop", "Financial tool", "O"],
         ["상속/증여 준비 점검", "확정 세액 계산이 아니라 준비서류와 상담 필요성 triage", "estate_planning / readiness", "Risk triage", "O"],
+        ["은행원 handoff", "전담 은행원 배정과 최근 상담 이력을 동의 범위 안에서 연결", "advisors, consultations / next_action", "Handoff policy", "O"],
         ["Agent trace", "실행 계획·판단·정책 적용 과정을 JSON으로 제공", "trace / artifacts", "FastAPI, JSON", "O"],
     ])
 
@@ -382,7 +384,7 @@ def build_docx():
         "가족 구성원이 Agent 실행을 요청한다.",
         "요청자와 대상자의 관계·동의 범위를 확인한다.",
         "필요한 memory와 tool을 호출하되, 응답 공개 범위는 별도 gate에서 제한한다.",
-        "전문 Agent가 이상거래, 건강/보험, 은퇴 영향, 상속/증여 준비, 자녀 코칭을 수행한다.",
+        "전문 Agent가 이상거래, 건강/보험, 은퇴 영향, 상속/증여 준비, 은행원 handoff, 자녀 코칭을 수행한다.",
         "마스킹된 결과 카드와 trace를 반환하고 reflection memory를 저장한다.",
     ])
 
@@ -492,15 +494,16 @@ def build_feature_pdf():
         ["건강/보험 리스크", "의료비 증가와 보장 공백 연결", "health, insurance / summary", "Risk mapping", "O"],
         ["은퇴 영향 요약", "부모 부양비가 은퇴 저축 여력에 미치는 영향 band 산출", "assets, tx / saving_drop", "Financial tool", "O"],
         ["상속/증여 준비 점검", "확정 세액 계산이 아니라 준비서류와 상담 필요성 triage", "estate_planning / readiness", "Risk triage", "O"],
+        ["은행원 handoff", "전담 은행원 배정과 최근 상담 이력을 동의 범위 안에서 연결", "advisors, consultations / next_action", "Handoff policy", "O"],
         ["Agent trace", "실행 계획·판단·정책 적용 과정을 JSON으로 제공", "trace / artifacts", "FastAPI, JSON", "O"],
-    ], [28 * mm, 48 * mm, 33 * mm, 34 * mm, 13 * mm]))
+    ], [28 * mm, 45 * mm, 36 * mm, 34 * mm, 13 * mm]))
 
     heading("4. 주요 기능 흐름도")
     bullets([
         "가족 구성원이 Agent 실행을 요청한다.",
         "요청자와 대상자의 관계·동의 범위를 확인한다.",
         "필요한 memory와 tool을 호출하되, 응답 공개 범위는 별도 gate에서 제한한다.",
-        "전문 Agent가 이상거래, 건강/보험, 은퇴 영향, 상속/증여 준비, 자녀 코칭을 수행한다.",
+        "전문 Agent가 이상거래, 건강/보험, 은퇴 영향, 상속/증여 준비, 은행원 handoff, 자녀 코칭을 수행한다.",
         "마스킹된 결과 카드와 trace를 반환하고 reflection memory를 저장한다.",
     ])
 
