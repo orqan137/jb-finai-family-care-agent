@@ -35,6 +35,7 @@
 FamilyOrchestrator
  -> LifeStageRouter
  -> MemoryRouter
+ -> MemorySecurityGate
  -> FamilyWMInsightAgent
  -> ParentSafetyAgent
  -> ConsentPrivacyGate
@@ -51,6 +52,7 @@ FamilyOrchestrator
 - LLM: 보호자 알림 문구 생성 보조
 - 코드 정책: 동의 범위, 마스킹, 공유 가능 여부 판정
 - 금융 tool: 이상거래 점수, 의료비 부담, 은퇴 영향 계산
+- 메모리 보안: private memory는 분석에는 쓰되 응답 노출은 소유자 또는 동의 범위로 제한
 - trace: 실행 감사 로그
 - reflection memory: 다음 실행에 반영할 장기 기억
 
@@ -61,6 +63,7 @@ FamilyOrchestrator
 | `FamilyOrchestrator` | 전체 실행 계획 수립 | `execution_plan` |
 | `LifeStageRouter` | 청소년, 청년, 중년 관리자, 고령 부모별 처리 경로 결정 | `lifecycle_routes` |
 | `MemoryRouter` | 분석에 필요한 장기 메모리 검색 | memory id bundle |
+| `MemorySecurityGate` | 분석에 사용한 장기 메모리와 응답에 노출 가능한 메모리를 분리 | memory exposure policy |
 | `FamilyWMInsightAgent` | 자산, 연금, 부동산 통합 요약 | 가족 WM 요약 |
 | `ParentSafetyAgent` | 고령 부모 이상거래 탐지 | 위험 점수, 위험 사유 |
 | `ConsentPrivacyGate` | 가족 간 공유 가능 범위 판단 | 허용/차단/마스킹 결과 |

@@ -22,11 +22,17 @@ AGENT_GRAPH = {
     "orchestrator": "FamilyOrchestrator",
     "policy_gate": "ConsentPrivacyGate",
     "memory": "MemoryRouter",
+    "memory_security": "MemorySecurityGate",
     "agents": [
         {
             "name": "FamilyWMInsightAgent",
             "role": "가족 자산/연금/부동산을 통합 요약하고 가족 단위 리스크를 계산",
             "inputs": ["assets", "consents", "family"],
+        },
+        {
+            "name": "MemorySecurityGate",
+            "role": "분석에 쓰인 장기 메모리가 응답에 노출될 수 있는지 소유자·동의 범위별로 판정",
+            "inputs": ["memories", "consents", "requester_id"],
         },
         {
             "name": "ParentSafetyAgent",
@@ -97,23 +103,27 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
     policy = policy_decision(data, requester_id, parent_id, "fraud_alert", "guardian_safety")
     redacted_tx = redact_transaction(tx, policy["scope"])
 
-    fallback = (
-        "보호자님, 최근 부모님 계좌에서 낯선 수취인에게 고액 이체 시도가 감지되었습니다. "
-        "상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다."
-    )
-    message, source = call_gemma(
-        "보호자에게 보낼 의심 거래 알림을 한국어로 2문장 작성하세요.",
-        json.dumps(
-            {
-                "risk_score": score,
-                "risk_reasons": reasons,
-                "privacy_scope": policy["scope"],
-                "redacted_transaction": redacted_tx,
-            },
-            ensure_ascii=False,
-        ),
-        fallback,
-    )
+    if policy["alert_allowed"]:
+        fallback = (
+            "보호자님, 최근 부모님 계좌에서 낯선 수취인에게 고액 이체 시도가 감지되었습니다. "
+            "상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다."
+        )
+        message, source = call_gemma(
+            "보호자에게 보낼 의심 거래 알림을 한국어로 2문장 작성하세요.",
+            json.dumps(
+                {
+                    "risk_score": score,
+                    "risk_reasons": reasons,
+                    "privacy_scope": policy["scope"],
+                    "redacted_transaction": redacted_tx,
+                },
+                ensure_ascii=False,
+            ),
+            fallback,
+        )
+    else:
+        message = "부모님 이상거래 알림은 동의 범위 밖이므로 공개하지 않습니다."
+        source = "privacy_block"
 
     add_trace(
         trace,
@@ -229,7 +239,10 @@ def child_coach_agent(data, trace, requester_id, child_id):
     event = next(event for event in data["events"] if event["id"] == "evt_003")
     tx = transaction_by_id(data, event["related_tx_id"])
     policy = policy_decision(data, requester_id, child_id, "allowance_coaching", "education")
-    message = child_allowance_coaching(tx)
+    if policy["summary_allowed"] or policy["alert_allowed"] or policy["detail_allowed"]:
+        message = child_allowance_coaching(tx)
+    else:
+        message = "미성년 자녀 용돈 코칭은 보호자 또는 본인 동의 범위 밖이므로 공개하지 않습니다."
 
     add_trace(
         trace,
@@ -271,16 +284,51 @@ def build_lifecycle_routes(data):
     }
 
 
-def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach):
-    return {
-        "urgent_alerts": [
+def memory_security_gate(data, trace, requester_id, owner_id, memories):
+    policy = policy_decision(data, requester_id, owner_id, "asset_detail", "family_wm")
+    private_memories = [memory for memory in memories if memory.get("scope") == "private"]
+    exposed_memories = []
+    if policy["detail_allowed"]:
+        exposed_memories = memories
+    elif policy["summary_allowed"] or policy["alert_allowed"]:
+        exposed_memories = [memory for memory in memories if memory.get("scope") != "private"]
+
+    result = {
+        "owner_id": owner_id,
+        "requester_id": requester_id,
+        "policy_scope": policy["scope"],
+        "analysis_memory_ids": [memory["id"] for memory in memories],
+        "response_memory_ids": [memory["id"] for memory in exposed_memories],
+        "private_memory_used_for_analysis_count": len(private_memories),
+        "private_memory_exposed_count": sum(1 for memory in exposed_memories if memory.get("scope") == "private"),
+        "security_rule": "private memory may support risk analysis, but raw private memory is never returned unless requester is the owner.",
+    }
+    add_trace(
+        trace,
+        "MemorySecurityGate",
+        "separate_analysis_memory_from_response_memory",
+        {"policy": policy, "memory_ids": result["analysis_memory_ids"]},
+        result,
+        phase="guard",
+        handoff_to="FamilyWMInsightAgent",
+    )
+    return result
+
+
+def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach, memory_security):
+    urgent_alerts = []
+    if parent_alert["policy"]["alert_allowed"]:
+        urgent_alerts.append(
             {
                 "subject_id": "parent_01",
                 "level": "high" if parent_alert["risk_score"] >= 0.75 else "medium",
                 "reason": ", ".join(parent_alert["risk_reasons"]),
                 "privacy_scope": parent_alert["policy"]["scope"],
             }
-        ],
+        )
+
+    return {
+        "urgent_alerts": urgent_alerts,
         "privacy_blocks": [
             {
                 "subject_id": "child_20",
@@ -288,6 +336,13 @@ def build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax
                 "scope": adult_privacy["policy"]["scope"],
             }
         ],
+        "memory_security": {
+            "owner_id": memory_security["owner_id"],
+            "scope": memory_security["policy_scope"],
+            "analysis_memory_ids": memory_security["analysis_memory_ids"],
+            "response_memory_ids": memory_security["response_memory_ids"],
+            "private_memory_exposed_count": memory_security["private_memory_exposed_count"],
+        },
         "family_actions": [
             health_insurance["summary"],
             wm_impact["summary"],
@@ -334,8 +389,9 @@ def orchestrate(requester_id="admin_01"):
         {"owner_id": "parent_01", "include_private_for_analysis": True},
         {"memory_ids": [memory["id"] for memory in parent_memories]},
         phase="retrieve",
-        handoff_to="FamilyWMInsightAgent",
+        handoff_to="MemorySecurityGate",
     )
+    memory_security = memory_security_gate(data, trace, requester_id, "parent_01", parent_memories)
 
     family_overview = family_wm_agent(data, trace, requester_id)
     parent_alert = parent_safety_agent(data, trace, requester_id, "parent_01")
@@ -346,7 +402,15 @@ def orchestrate(requester_id="admin_01"):
     child_coach = child_coach_agent(data, trace, requester_id, "child_10")
     reflection = reflection_agent(trace)
 
-    decision_summary = build_decision_summary(parent_alert, health_insurance, wm_impact, estate_tax, adult_privacy, child_coach)
+    decision_summary = build_decision_summary(
+        parent_alert,
+        health_insurance,
+        wm_impact,
+        estate_tax,
+        adult_privacy,
+        child_coach,
+        memory_security,
+    )
 
     return {
         "service": "우리 가족 안심금융 Agent",
@@ -366,6 +430,7 @@ def orchestrate(requester_id="admin_01"):
             "teen_coaching": child_coach["message"],
             "reflection": reflection["content"],
         },
+        "memory_security": memory_security,
         "lifecycle_routes": lifecycle_routes,
         "persona_seed_summary": {
             "source": persona_seed_info.get("source"),
@@ -374,6 +439,7 @@ def orchestrate(requester_id="admin_01"):
         },
         "artifacts": {
             "family_overview": family_overview,
+            "memory_security": memory_security,
             "parent_alert": parent_alert,
             "health_insurance": health_insurance,
             "wm_impact": wm_impact,

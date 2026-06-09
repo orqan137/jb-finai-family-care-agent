@@ -37,6 +37,8 @@ LifeStageRouter
   ↓
 MemoryRouter
   ↓
+MemorySecurityGate
+  ↓
 전문 Agent들
   - FamilyWMInsightAgent
   - ParentSafetyAgent
@@ -61,6 +63,7 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | `FamilyOrchestrator` | 전체 실행 계획 수립 |
 | `LifeStageRouter` | 청소년, 청년, 중년 관리자, 고령 부모별 처리 경로 결정 |
 | `MemoryRouter` | 장기 메모리 검색 |
+| `MemorySecurityGate` | 분석용 장기 메모리와 응답 노출 메모리 분리 |
 | `FamilyWMInsightAgent` | 자산, 연금, 부동산 통합 요약 |
 | `ParentSafetyAgent` | 고령 부모 이상거래 탐지 |
 | `HealthInsuranceRiskAgent` | 건강/보험 데이터를 재무 리스크로 연결 |
@@ -81,6 +84,7 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | 상속/증여 준비 점검 | 세액 확정 계산이 아니라 준비서류, 증여 이력, 상담 필요성 triage |
 | 사용자별 적응형 안내 | 생애주기별 개입 방식 분리 |
 | 가족 프라이버시 | 성인 자녀 상세 소비내역 차단 |
+| 메모리 보안 | private memory는 분석에만 쓰고 원문 노출은 소유자에게만 허용 |
 | 장기 메모리 | reflection memory 저장 |
 | 검증 가능성 | `execution_plan`, `decision_summary`, `trace` 노출 |
 

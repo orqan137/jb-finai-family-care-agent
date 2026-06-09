@@ -8,7 +8,7 @@ class PersonaOrchestrationTest(unittest.TestCase):
         result = orchestrate("admin_01")
 
         self.assertEqual(result["agent_framework"], "custom_lightweight_orchestration")
-        self.assertEqual(len(result["trace"]), 12)
+        self.assertEqual(len(result["trace"]), 13)
         self.assertEqual(result["artifacts"]["parent_alert"]["policy"]["scope"], "alert_only")
         self.assertEqual(result["artifacts"]["parent_alert"]["redacted_transaction"]["amount"], "고액")
         self.assertEqual(
@@ -18,6 +18,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
         self.assertEqual(result["artifacts"]["adult_privacy"]["policy"]["scope"], "private")
         self.assertEqual(result["artifacts"]["estate_tax"]["risk_level"], "medium_high")
         self.assertIn("세액 확정 계산이 아니라", result["artifacts"]["estate_tax"]["summary"])
+        self.assertEqual(result["memory_security"]["policy_scope"], "summary_only")
+        self.assertEqual(result["memory_security"]["private_memory_exposed_count"], 0)
 
     def test_elder_parent_can_see_own_suspicious_transaction_detail(self):
         result = orchestrate("parent_01")
@@ -26,6 +28,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
         self.assertEqual(parent_alert["policy"]["scope"], "owner")
         self.assertEqual(parent_alert["redacted_transaction"]["amount"], 2_900_000)
         self.assertEqual(parent_alert["redacted_transaction"]["merchant"], "낯선 개인 수취인")
+        self.assertEqual(result["memory_security"]["policy_scope"], "owner")
+        self.assertGreaterEqual(result["memory_security"]["private_memory_exposed_count"], 1)
 
     def test_adult_child_owner_view_is_not_blocked_for_own_data(self):
         result = orchestrate("child_20")
@@ -49,9 +53,14 @@ class PersonaOrchestrationTest(unittest.TestCase):
                 self.assertEqual(result["trace"][0]["handoff_to"], "LifeStageRouter")
                 self.assertTrue(result["agent_graph"]["agents"])
                 self.assertTrue(result["execution_plan"])
-                self.assertTrue(result["decision_summary"]["urgent_alerts"])
                 self.assertIn("estate_tax", result["artifacts"])
                 self.assertNotIn("확정 세액", result["answer"]["estate_tax_readiness"])
+                self.assertIn("memory_security", result["decision_summary"])
+                if requester_id in {"admin_01", "parent_01"}:
+                    self.assertTrue(result["decision_summary"]["urgent_alerts"])
+                else:
+                    self.assertFalse(result["decision_summary"]["urgent_alerts"])
+                    self.assertIn("동의 범위 밖", result["answer"]["guardian_alert"])
 
 
 if __name__ == "__main__":

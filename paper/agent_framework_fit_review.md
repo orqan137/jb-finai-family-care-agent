@@ -40,6 +40,7 @@ Hermes Agent는 단순 챗봇보다 운영형 개인 agent OS에 가깝다.
 - 고정 실행 루프: `FamilyOrchestrator -> Router -> Tool Agents -> PrivacyGate -> Reflection`
 - tool 분리: 이상거래 점수, 은퇴 영향, 보험 리스크, 상속 준비 점검은 LLM이 아니라 Python 함수가 담당
 - 장기 메모리: 상담 이력과 선호를 reflection memory로 저장
+- 메모리 보안: 분석용 private memory와 응답 노출 memory를 `MemorySecurityGate`에서 분리
 - subagent 사고방식: agent별 역할을 작게 유지하고 trace로 연결
 
 이번 해커톤에서 버릴 요소:
@@ -72,6 +73,7 @@ OpenClaw는 Hermes보다 “개인 비서 + 로컬 우선 게이트웨이 + 채�
 - **Session isolation**: 가족 관리자, 부모, 성인 자녀, 미성년 자녀 요청을 같은 데이터로 돌리더라도 결과 공개 범위가 달라져야 한다.
 - **Security defaults**: 외부 채널 연결보다 먼저 pairing/allowlist/sandbox 같은 안전 기본값을 둔다는 관점은 가족 금융에 그대로 맞다.
 - **Active Memory**: 매 응답 전에 무조건 모든 장기기억을 넣지 않고, 제한된 memory sub-agent가 필요한 기억만 찾아 넣는 방식은 우리 `MemoryRouter` 고도화 방향이다.
+- **Memory disclosure control**: 기억을 검색한 사실과 기억 원문을 공개하는 것은 별개다. 우리 MVP는 `analysis_memory_ids`와 `response_memory_ids`를 분리한다.
 - **Prompt files**: `AGENTS.md`, `SOUL.md`, `TOOLS.md`처럼 역할/성격/도구 설명을 분리하는 방식은 추후 `family_policy.md`, `financial_tools.md`, `persona_memory.md`로 확장 가능하다.
 
 이번 해커톤에서 버릴 요소:
@@ -180,16 +182,19 @@ CrewAI는 `Crews`와 `Flows`를 구분한다.
 2. **Consent Privacy Gate**
    가족이라도 자산/소비/건강/상속 정보는 기본 비공개로 두고, 동의 범위에 따라 `private`, `summary_only`, `alert_only`, `guardian_summary`로 마스킹한다.
 
-3. **Parent Safety Agent**
+3. **Memory Security Gate**
+   private memory는 위험 분석에 사용할 수 있지만, 응답에는 소유자이거나 명시 동의된 범위만 노출한다.
+
+4. **Parent Safety Agent**
    고령 부모의 이상거래와 보이스피싱 위험을 감지하고 보호자에게 민감정보를 가린 알림을 만든다.
 
-4. **Family WM Risk Agent**
+5. **Family WM Risk Agent**
    자산, 연금, 부동산, 의료비, 보험 공백을 함께 보고 가족 단위 재무 리스크를 요약한다.
 
-5. **Estate Tax Readiness Agent**
+6. **Estate Tax Readiness Agent**
    상속세/증여세 계산기가 아니라, 준비서류/증여이력/동의범위/전문 상담 필요성을 점검한다.
 
-6. **Long-term Memory Reflection Agent**
+7. **Long-term Memory Reflection Agent**
    다음 상담에 재사용할 선호, 위험 이벤트, 공개 범위 이력을 저장한다.
 
 ## 10. 발표용 한 줄
