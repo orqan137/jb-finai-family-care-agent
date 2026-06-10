@@ -1,30 +1,33 @@
-# 우리 가족 안심금융 Agent
+# JB Fin:AI Family Care Agent
 
-JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가족 단위로 확장한 MVP입니다.
+JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출용 MVP입니다.
 
-40~50대 가족 관리자가 고령 부모와 10~20대 자녀의 금융 리스크를 함께 살피되, 가족 구성원의 상세 자산과 소비 정보는 동의 범위 안에서만 공유합니다. 단순 가계부가 아니라 **생애주기 라우팅, 프라이버시 게이트, 이상거래 탐지, 건강/보험 리스크, 전담 은행원 handoff, 장기 메모리**를 갖춘 Agent orchestration 서비스입니다.
+이 프로젝트는 개인 자산관리 AI를 가족 단위로 확장합니다. 다만 가족이라고 해서 모든 자산과 거래를 공유하지 않습니다. Agent는 고령 부모, 40대 관리자, 20대 자녀, 10대 자녀의 상황을 따로 판단하고, 필요한 위험 신호만 동의 범위 안에서 연결합니다.
 
-## 왜 가족 단위인가
+한 줄로 말하면:
 
-기존 자산관리 서비스는 개인의 자산 증식에 집중하는 경우가 많습니다. 하지만 실제 중장년층은 본인 은퇴 준비, 고령 부모의 의료비와 금융사기, 자녀의 금융 습관을 동시에 관리합니다.
+> 가족 금융 리스크를 함께 돌보되, 민감정보는 끝까지 개인의 것으로 남기는 Family LifeLong WM Agent.
 
-문제는 가족 금융 관리가 필요하다고 해서 모든 정보를 가족에게 공개할 수는 없다는 점입니다.
+## 왜 가족 금융 케어인가
 
-- 고령 부모: 사기 알림은 필요하지만 상세 계좌/수취인은 보호되어야 함
-- 성인 자녀: 부모라도 상세 소비내역을 볼 수 없어야 함
-- 미성년 자녀: 보호자 요약과 금융교육은 필요함
-- 가족 관리자: 가족 전체 리스크를 보되, 프라이버시를 침해하지 않아야 함
+중년 가족 관리자는 보통 세 가지를 동시에 떠안습니다.
 
-이 MVP는 이 긴장을 서비스 구조 자체에 넣었습니다.
+- 부모님의 금융사기, 의료비, 상속/증여 준비
+- 본인의 대출, 은퇴 저축, 부양 부담
+- 자녀의 소비 습관, 금융교육, 독립 준비
+
+문제는 이 셋이 서로 연결되어 있으면서도, 공개되어서는 안 되는 정보가 많다는 점입니다. 부모님의 계좌 상세, 성인 자녀의 소비내역, 상담 원문은 가족이라도 함부로 볼 수 없습니다.
+
+그래서 이 MVP는 기능을 많이 붙인 챗봇이 아니라, **Agent가 판단하고 Gate가 지키는 구조**로 만들었습니다.
 
 ## 4대 원칙
 
-1. **프라이버시 우선**: 가족이라도 상세 자산/소비 정보는 기본 비공개
-2. **Agent trace**: 판단, 행동, 정책 적용, 메모리 갱신을 모두 trace로 남김
-3. **LLM 보조 사용**: 위험 판단과 권한 판정은 코드 정책이 담당하고, LLM은 문구 생성 보조만 수행
-4. **시연 안정성**: 외부 LLM이 실패해도 fallback 메시지로 데모가 동작
+1. **Agent-first**: 모든 주요 기능은 Agent 실행 단위로 분리하고 trace를 남깁니다.
+2. **Privacy-first**: 가족이라도 상세 자산, 거래, 상담 원문은 기본 비공개입니다.
+3. **Tool-first 판단**: 위험 점수, 권한 판정, 마스킹은 코드와 tool이 담당합니다.
+4. **LLM은 보조**: Gemma는 알림 문구 생성만 돕고, 금융 판단 주체가 아닙니다.
 
-## 아키텍처
+## 핵심 흐름
 
 ```text
 사용자 / Demo UI
@@ -39,7 +42,7 @@ MemoryRouter
   ↓
 MemorySecurityGate
   ↓
-전문 Agent들
+전문 Agent
   - FamilyWMInsightAgent
   - ParentSafetyAgent
   - HealthInsuranceRiskAgent
@@ -55,48 +58,63 @@ Gemma/vLLM 문구 생성 보조 + fallback
 응답 카드 + JSON trace + reflection memory
 ```
 
-프레임워크는 직접 사용하지 않습니다. LangGraph, AutoGen, ReAct, Reflexion, MemGPT류의 설계 패턴을 참고해 `custom_lightweight_orchestration`으로 구현했습니다.
+프레임워크는 직접 쓰지 않았습니다. Hermes, OpenClaw, Letta, LangGraph, AutoGen, CrewAI의 memory/orchestration 패턴을 참고하되, 대회 MVP에 맞게 `custom_lightweight_orchestration`으로 단순화했습니다.
 
-## Agent 구성
+## 에이전트
 
-| Agent | 역할 |
+| Agent | 판단 | 사용하는 데이터/tool | 출력 |
+| --- | --- | --- | --- |
+| `FamilyOrchestrator` | 이번 요청에서 어떤 Agent를 실행할지 계획 | requester, family profile | execution plan |
+| `LifeStageRouter` | 고령 부모/중년 관리자/자녀별 경로 분기 | life_stage, intervention_style | lifecycle routes |
+| `MemorySecurityGate` | 장기 메모리를 분석용과 응답 노출용으로 분리 | memories, consents | memory disclosure report |
+| `FamilyWMInsightAgent` | 가족 전체 WM 리스크 요약 | assets, pension, debt | family WM overview |
+| `ParentSafetyAgent` | 고령 부모 이상거래 탐지 | transactions, fraud tool | guardian alert |
+| `HealthInsuranceRiskAgent` | 건강/보험 공백을 재무 리스크로 연결 | health, insurance | risk summary |
+| `ManagerWMImpactAgent` | 부모 부양이 은퇴 준비에 미치는 영향 판단 | medical spend, retirement tool | saving impact band |
+| `EstateTaxReadinessAgent` | 상속/증여 준비 리스크 점검 | estate data, documents | consultation checklist |
+| `BankAdvisorHandoffAgent` | 전담 은행원과 상담 이력 연결 | advisors, consultations, consents | next 상담 행동 |
+| `ChildFinanceCoachAgent` | 미성년 자녀 용돈 코칭 | allowance transaction | education mission |
+| `ConsentPrivacyGate` | 가족 간 정보 공개 범위 판정 | consent policy | redacted output |
+| `ReflectionAgent` | 다음 상담에 쓸 기억 저장 | trace | reflection memory |
+
+## 대회 요구 기능 매핑
+
+| 대회 예시 기능 | 구현 |
 | --- | --- |
-| `FamilyOrchestrator` | 전체 실행 계획 수립 |
-| `LifeStageRouter` | 청소년, 청년, 중년 관리자, 고령 부모별 처리 경로 결정 |
-| `MemoryRouter` | 장기 메모리 검색 |
-| `MemorySecurityGate` | 분석용 장기 메모리와 응답 노출 메모리 분리 |
-| `FamilyWMInsightAgent` | 자산, 연금, 부동산 통합 요약 |
-| `ParentSafetyAgent` | 고령 부모 이상거래 탐지 |
-| `HealthInsuranceRiskAgent` | 건강/보험 데이터를 재무 리스크로 연결 |
-| `ManagerWMImpactAgent` | 부모 부양이 관리자 은퇴 준비에 미치는 영향 요약 |
-| `EstateTaxReadinessAgent` | 상속/증여 확정 세액이 아니라 준비 리스크와 상담 필요성 점검 |
-| `BankAdvisorHandoffAgent` | 구성원별 전담 은행원과 최근 상담 이력을 동의 범위 안에서 연결 |
-| `ChildFinanceCoachAgent` | 미성년 자녀 용돈 코칭 |
-| `ConsentPrivacyGate` | 가족 간 정보 공유 범위 판정 및 마스킹 |
-| `ReflectionAgent` | 실행 결과를 장기 메모리로 저장 |
+| 자산, 연금, 부동산 통합 분석 | `FamilyWMInsightAgent` |
+| 개인별 재무 상황에 맞는 인사이트 | `LifeStageRouter`, `ManagerWMImpactAgent`, `ChildFinanceCoachAgent` |
+| 이상거래 탐지 및 가족/보호자 알림 | `ParentSafetyAgent`, `ConsentPrivacyGate` |
+| 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` |
+| 사용자 특성별 대화/안내 방식 조정 | 생애주기별 `intervention_style` |
+| Agent 서비스 구현 | `agent_graph`, `execution_plan`, `trace`, `artifacts` |
 
-## 주요 기능
+추가 차별점으로 전담 은행원 handoff, 상담 이력 보호, 장기 메모리 보안, 상속/증여 준비 triage를 넣었습니다.
 
-| 기능 | 구현 |
-| --- | --- |
-| 자산/연금/부동산 통합 분석 | 가족 전체 WM 요약 생성 |
-| 이상거래 탐지 | 낯선 수취인, 고액, 문자 링크 유입 탐지 |
-| 보호자 알림 | 민감정보를 마스킹한 알림 생성 |
-| 건강/보험 연계 | 의료비 증가와 보험 공백을 함께 분석 |
-| 상속/증여 준비 점검 | 세액 확정 계산이 아니라 준비서류, 증여 이력, 상담 필요성 triage |
-| 은행원 배정/상담 이력 | 고령 부모, 중년 관리자, 멀리 떨어진 20대 자녀, 미성년 자녀별 전담 상담원과 다음 행동 연결 |
-| 사용자별 적응형 안내 | 생애주기별 개입 방식 분리 |
-| 가족 프라이버시 | 성인 자녀 상세 소비내역 차단 |
-| 메모리 보안 | private memory는 분석에만 쓰고 원문 노출은 소유자에게만 허용 |
-| 장기 메모리 | reflection memory 저장 |
-| 검증 가능성 | `execution_plan`, `decision_summary`, `trace` 노출 |
+## 페르소나
+
+일부러 작게 유지했습니다. 넓게 늘리는 대신, 같은 가족 안에서 공개 범위가 갈리는 상황을 깊게 보여줍니다.
+
+| ID | 역할 | 핵심 상황 | 공개 정책 |
+| --- | --- | --- | --- |
+| `admin_01` | 40대 가족 관리자 | 부모 부양, 자녀 교육비, 본인 은퇴 준비 | 가족 리스크 요약만 확인 |
+| `parent_01` | 고령 부모 | 보이스피싱 의심 이체, 의료비 증가 | 보호자에게 알림 요약 가능 |
+| `child_20` | 20대 성인 자녀 | 청년 저축, 소비 습관, 원거리 거주 | 본인 동의 전 부모에게 비공개 |
+| `child_10` | 10대 미성년 자녀 | 용돈 관리, 금융교육 | 보호자에게 교육 결과 요약 |
+
+상담원도 최소 인원만 둡니다.
+
+| 대상 | 전담 상담원 | 역할 |
+| --- | --- | --- |
+| 고령 부모 | 박지훈 | 금융사기 예방, 쉬운 설명, 보호자 동석 상담 |
+| 40대 관리자 | 오세린 | 가족 WM, 은퇴/부양/상속 준비 조율 |
+| 20대/10대 자녀 | 정하늘 | 청년 자산형성, 비대면 상담, 금융교육 |
 
 ## 빠른 실행
 
 ```powershell
 cd jb-hack-be
-& 'C:\Users\castle\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -m pip install -r requirements.txt
-& 'C:\Users\castle\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -m src.app.main --web --port 8000
+python -m pip install -r requirements.txt
+python -m src.app.main --web --port 8000
 ```
 
 접속:
@@ -106,12 +124,21 @@ Demo UI:      http://127.0.0.1:8000
 Swagger Docs: http://127.0.0.1:8000/docs
 ```
 
-CLI 실행:
+CLI로 바로 실행:
 
 ```powershell
 cd jb-hack-be
-& 'C:\Users\castle\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -m src.app.main --no-save
+python -m src.app.main --no-save
 ```
+
+현재 데모는 기본으로 임시 Gemma/vLLM 호환 endpoint를 사용합니다.
+
+```text
+GEMMA_BASE_URL=http://113.198.66.78:13127/v1
+GEMMA_MODEL=google/gemma-4-E2B-it
+```
+
+Gemma가 실패해도 fallback 메시지로 데모는 계속 동작합니다.
 
 ## API
 
@@ -122,7 +149,7 @@ GET  /persona/summary
 GET  /memory/reflections
 ```
 
-예시:
+요청 예시:
 
 ```json
 {
@@ -130,51 +157,33 @@ GET  /memory/reflections
 }
 ```
 
-주요 requester:
+응답에는 `answer`, `decision_summary`, `artifacts`, `trace`가 함께 들어갑니다. 심사와 시연에서는 `trace`를 열어 Agent가 어떤 판단을 했는지 보여주면 됩니다.
 
-| ID | 페르소나 |
-| --- | --- |
-| `admin_01` | 40대 가족 관리자 |
-| `parent_01` | 고령 부모 |
-| `child_20` | 성인 자녀 |
-| `child_10` | 미성년 자녀 |
-
-상담 handoff 페르소나는 일부러 작게 유지합니다.
-
-| 대상 | 전담 상담원 | 공개 정책 |
-| --- | --- | --- |
-| 고령 부모 | 고령 고객 금융사기 예방 상담원 | 보호자에게 상담 주제/다음 행동만 요약 |
-| 40대 관리자 | 패밀리WM 상담원 | 본인 상담과 가족 리스크 조율 |
-| 20대 자녀 | 디지털 청년 상담원 | 본인 동의 전 부모에게 비공개 |
-| 10대 자녀 | 금융교육/디지털 상담원 | 보호자에게 교육 미션 결과만 요약 |
-
-## 페르소나별 테스트
+## 테스트
 
 ```powershell
 cd jb-hack-be
-& 'C:\Users\castle\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -m unittest tests.test_persona_orchestration
+python -m unittest tests.test_persona_orchestration
 ```
 
-테스트하는 내용:
+테스트하는 것:
 
-- 가족 관리자는 고령 부모 이상거래를 받되 금액/수취인은 마스킹됨
-- 고령 부모 본인은 자기 의심거래 상세를 볼 수 있음
-- 성인 자녀 본인은 자기 소비내역 접근 가능
-- 가족 관리자는 성인 자녀 상세 소비내역 접근 불가
-- 가족 관리자는 성인 자녀 상담 이력도 본인 동의 전 접근 불가
-- 고령 부모/미성년 자녀 상담은 보호자에게 상담 주제와 다음 행동만 요약됨
-- 미성년 자녀는 본인 용돈 코칭을 받을 수 있음
-- 모든 페르소나 실행에서 agent graph, execution plan, trace가 유지됨
+- 가족 관리자는 부모 이상거래 알림을 받지만 금액/수취인은 마스킹됩니다.
+- 고령 부모 본인은 자기 의심거래 상세를 볼 수 있습니다.
+- 성인 자녀의 소비내역과 상담 이력은 부모에게 비공개입니다.
+- 미성년 자녀는 본인 용돈 코칭을 받고, 보호자는 요약만 봅니다.
+- 모든 페르소나 실행에서 `agent_graph`, `execution_plan`, `trace`가 유지됩니다.
 
 ## 데이터
 
-대회에서 별도 데이터는 제공되지 않습니다. 이 MVP는 다음 구성을 사용합니다.
+대회에서 별도 데이터는 제공되지 않았기 때문에 다음 구성을 씁니다.
 
 - 공개 persona seed: NVIDIA Nemotron-Personas-Korea 기반 가상 인물 seed
-- 합성 금융 데이터: 가족 구성원, 거래, 자산, 보험, 건강 이벤트, 은행원 배정, 상담 이력
+- 합성 금융 데이터: 가족 구성원, 거래, 자산, 보험, 건강 이벤트
+- 합성 상담 데이터: 전담 은행원 배정, 최근 상담 이력, 다음 행동
 - 실제 개인정보 없음
 
-주의: persona 데이터는 인물 배경용이며 실제 금융 데이터가 아닙니다. 제안서에는 **공개 persona 데이터 기반 가상 가족 생성 + 합성 금융 이벤트 기반 Agent 시연**으로 표현합니다.
+주의: persona 데이터는 인물 배경용입니다. 금융 데이터는 합성 이벤트입니다. 제안서에는 **공개 persona 데이터 기반 가상 가족 생성 + 합성 금융 이벤트 기반 Agent 시연**으로 표현합니다.
 
 ## 폴더 구조
 
@@ -193,7 +202,8 @@ jb-hack-be/
   runtime/
 
 paper/         # 조사, 제출 전략, 보고서 초안
-scripts/       # HuggingFace 데이터 수집 스크립트
+scripts/       # 데이터 수집 및 제출 문서 생성 스크립트
+submission/    # MVP 제안서와 기능명세서 산출물
 data/          # 대회 원본 자료와 외부 수집 원본
 ```
 
@@ -201,55 +211,20 @@ data/          # 대회 원본 자료와 외부 수집 원본
 
 예선 제출 중심은 배포 URL이 아니라 PDF와 시연영상입니다.
 
-- MVP 제안서 PDF
-- 기능명세서 PDF
-- 시연영상, 5분 이내, 100MB 이하
-
-보고서 작성 가이드는 [paper/submission_strategy.md](paper/submission_strategy.md)에 정리되어 있습니다.
-
-## GitHub 준비
-
-민감정보와 대용량 원본은 `.gitignore`로 제외합니다.
-
-- `.env`
-- `__pycache__`
-- runtime 산출물
-- HuggingFace 원본 수집 데이터
-- 대회 양식 원본 파일
-- PDF 논문 원본
-
-Git 초기화 예시:
-
-```powershell
-git init
-git branch -M main
-git add .
-git status --short
-```
-
-원격 저장소를 만든 뒤:
-
-```powershell
-git remote add origin <YOUR_GITHUB_REPO_URL>
-git commit -m "Prepare Family LifeLong WM Agent MVP"
-git push -u origin main
-```
+- `submission/drafts/MVP제안서_v2_우리_가족_안심금융_Agent.pdf`
+- `submission/drafts/기능명세서_v2_우리_가족_안심금융_Agent.pdf`
+- 시연영상: 5분 이내, 100MB 이하
 
 ## 현재 상태
 
 - FastAPI 백엔드 구현 완료
 - 로컬 Gemma/vLLM 호환 endpoint 연동
-- fallback 메시지 적용
-- 페르소나 seed 수집 완료
-- agent orchestration trace 구현
+- Agent orchestration trace 구현
+- MemorySecurityGate와 ConsentPrivacyGate 구현
+- BankAdvisorHandoffAgent 구현
 - 페르소나별 unittest 추가
-- 제출 전략 문서 작성 완료
+- 제출용 PPTX/PDF/DOCX 초안 생성 완료
 
-## 향후 확장
+## 한계
 
-- 실제 마이데이터/카드/보험/연금 데이터 연동
-- 가족 구성원별 동의 설정 UI
-- 실제 알림 채널 연동
-- 실제 예약 시스템/영업점 알림 연동
-- 리스크 판단 평가셋 구축
-- 본선용 프론트엔드 고도화
+이 MVP는 세무·투자 결정을 확정 제공하지 않습니다. 상속세, 증여세, 투자상품 추천은 상담 준비 리스크와 확인 필요성만 안내합니다. 실제 서비스에서는 금융회사 내부 정책, 상담원 승인, 전문가 연결, 마이데이터 연동이 필요합니다.
