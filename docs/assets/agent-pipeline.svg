@@ -1,0 +1,64 @@
+<svg width="1200" height="520" viewBox="0 0 1200 520" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">Agent decision pipeline</title>
+  <desc id="desc">Pipeline from requester to Gemma planner, memory gate, tools, Gemma risk reasoner, privacy gate, and response.</desc>
+  <rect width="1200" height="520" fill="#F6F8FB"/>
+  <text x="54" y="72" fill="#172033" font-family="Segoe UI, Malgun Gothic, Arial" font-size="34" font-weight="900">Agent Decision Pipeline</text>
+  <text x="56" y="108" fill="#627287" font-family="Segoe UI, Malgun Gothic, Arial" font-size="17">LLM이 판단하고, tool과 gate가 검증하는 가족 금융 케어 흐름</text>
+  <g transform="translate(56 168)" font-family="Segoe UI, Malgun Gothic, Arial">
+    <g>
+      <rect width="148" height="132" rx="18" fill="#FFFFFF" stroke="#C9D6E2"/>
+      <text x="22" y="46" fill="#172033" font-size="18" font-weight="800">Requester</text>
+      <text x="22" y="78" fill="#66758A" font-size="14">가족 구성원</text>
+      <text x="22" y="100" fill="#66758A" font-size="14">요청 맥락</text>
+    </g>
+    <g transform="translate(190 0)">
+      <rect width="172" height="132" rx="18" fill="#E3F2FD" stroke="#B9D4E8"/>
+      <text x="22" y="42" fill="#123047" font-size="18" font-weight="800">Gemma</text>
+      <text x="22" y="67" fill="#123047" font-size="18" font-weight="800">Planner</text>
+      <text x="22" y="100" fill="#496579" font-size="14">우선순위 판단</text>
+    </g>
+    <g transform="translate(405 0)">
+      <rect width="170" height="132" rx="18" fill="#DDF2EA" stroke="#B9DCCE"/>
+      <text x="22" y="44" fill="#174C3D" font-size="18" font-weight="800">Memory</text>
+      <text x="22" y="69" fill="#174C3D" font-size="18" font-weight="800">Gate</text>
+      <text x="22" y="100" fill="#547468" font-size="14">노출 범위 분리</text>
+    </g>
+    <g transform="translate(620 0)">
+      <rect width="164" height="132" rx="18" fill="#FFF0CF" stroke="#E0C27D"/>
+      <text x="22" y="46" fill="#66420B" font-size="18" font-weight="800">Tool</text>
+      <text x="22" y="72" fill="#66420B" font-size="18" font-weight="800">Agents</text>
+      <text x="22" y="100" fill="#83662D" font-size="14">계산·관찰값</text>
+    </g>
+    <g transform="translate(828 0)">
+      <rect width="184" height="132" rx="18" fill="#E8F4FD" stroke="#B8D1E4"/>
+      <text x="22" y="42" fill="#123047" font-size="18" font-weight="800">Gemma</text>
+      <text x="22" y="67" fill="#123047" font-size="18" font-weight="800">Reasoner</text>
+      <text x="22" y="100" fill="#496579" font-size="14">위험 해석</text>
+    </g>
+    <g transform="translate(1054 0)">
+      <rect width="90" height="132" rx="18" fill="#FFE2E2" stroke="#E9B9B9"/>
+      <text x="18" y="48" fill="#723737" font-size="18" font-weight="800">Gate</text>
+      <text x="18" y="78" fill="#8C5656" font-size="14">마스킹</text>
+      <text x="18" y="100" fill="#8C5656" font-size="14">동의</text>
+    </g>
+  </g>
+  <g stroke="#9AAABC" stroke-width="4" stroke-linecap="round">
+    <path d="M210 234H238"/>
+    <path d="M420 234H461"/>
+    <path d="M632 234H676"/>
+    <path d="M840 234H884"/>
+    <path d="M1068 234H1110"/>
+  </g>
+  <g fill="#9AAABC">
+    <path d="M238 234L226 226V242L238 234Z"/>
+    <path d="M461 234L449 226V242L461 234Z"/>
+    <path d="M676 234L664 226V242L676 234Z"/>
+    <path d="M884 234L872 226V242L884 234Z"/>
+    <path d="M1110 234L1098 226V242L1110 234Z"/>
+  </g>
+  <g transform="translate(56 356)">
+    <rect width="1088" height="86" rx="18" fill="#FFFFFF" stroke="#D8E0EA"/>
+    <text x="28" y="38" fill="#172033" font-family="Segoe UI, Malgun Gothic, Arial" font-size="20" font-weight="800">Response</text>
+    <text x="28" y="66" fill="#637287" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16">가족 구성원별 카드 · 상담 handoff · JSON trace · reflection memory</text>
+  </g>
+</svg>

@@ -1,8 +1,8 @@
 ﻿# 우리 가족 안심금융 Agent Backend
 
-JB금융그룹 Fin:AI Challenge 지정주제 1, LifeLong WM AI Agent를 가족 단위로 확장한 FastAPI MVP입니다.
+JB금융그룹 Fin:AI Challenge 지정주제 1, LifeLong WM AI Agent를 가족 단위로 확장한 FastAPI 백엔드입니다.
 
-이 백엔드는 LangGraph, AutoGen, CrewAI 같은 프레임워크를 직접 쓰지 않습니다. 대신 그 구조에서 필요한 핵심만 가볍게 구현합니다.
+요청자 맥락을 Gemma Planner가 읽고 실행 우선순위를 정한 뒤, 금융 tool과 privacy gate를 거쳐 카드 응답과 trace를 반환합니다.
 
 - `FamilyOrchestrator`: 전체 실행 계획 수립
 - `LifeStageRouter`: 청소년, 청년, 중년 관리자, 고령 부모별 라우팅

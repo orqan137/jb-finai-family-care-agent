@@ -1,12 +1,16 @@
 ﻿# JB Fin:AI Family Care Agent
 
-JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출용 MVP입니다.
+JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가족 금융 케어 서비스로 구현한 Agent입니다.
 
 이 프로젝트는 개인 자산관리 AI를 가족 단위로 확장합니다. 다만 가족이라고 해서 모든 자산과 거래를 공유하지 않습니다. Agent는 고령 부모, 40대 관리자, 20대 자녀, 10대 자녀의 상황을 따로 판단하고, 필요한 위험 신호만 동의 범위 안에서 연결합니다.
 
 한 줄로 말하면:
 
 > 가족 금융 리스크를 함께 돌보되, 민감정보는 끝까지 개인의 것으로 남기는 Family LifeLong WM Agent.
+
+![JB Family Fin Care Agent overview](docs/assets/family-care-overview.svg)
+
+이미지 중심 소개 페이지: [docs/intro.html](docs/intro.html)
 
 ## 왜 가족 금융 케어인가
 
@@ -18,7 +22,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출�
 
 문제는 이 셋이 서로 연결되어 있으면서도, 공개되어서는 안 되는 정보가 많다는 점입니다. 부모님의 계좌 상세, 성인 자녀의 소비내역, 상담 원문은 가족이라도 함부로 볼 수 없습니다.
 
-그래서 이 MVP는 기능을 많이 붙인 챗봇이 아니라, **Agent가 판단하고 Gate가 지키는 구조**로 만들었습니다.
+그래서 이 서비스는 기능을 많이 붙인 챗봇이 아니라, **Agent가 판단하고 Gate가 지키는 가족 금융 케어 구조**로 동작합니다.
 
 ## 4대 원칙
 
@@ -29,21 +33,9 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출�
 
 ## 핵심 흐름
 
-```mermaid
-flowchart LR
-    UI["React FE"] --> API["FastAPI Backend"]
-    API --> O["FamilyOrchestrator"]
-    O --> R["LifeStageRouter"]
-    R --> GP["GemmaPlannerAgent"]
-    GP --> M["MemoryRouter"]
-    M --> MG["MemorySecurityGate"]
-    MG --> T["Tool Agents"]
-    T --> GR["GemmaRiskReasoningAgent"]
-    GR --> G["ConsentPrivacyGate"]
-    G --> OUT["Cards · JSON Trace · Reflection Memory"]
-```
+![Agent decision pipeline](docs/assets/agent-pipeline.svg)
 
-프레임워크는 직접 쓰지 않았습니다. Hermes, OpenClaw, Letta, LangGraph, AutoGen, CrewAI의 memory/orchestration 패턴을 참고하되, 대회 MVP에 맞게 `custom_lightweight_orchestration`으로 단순화했습니다.
+요청자 맥락은 Gemma Planner가 먼저 읽습니다. 이후 Memory Gate가 장기기억 노출 범위를 가르고, 금융 tool이 이상거래·보험·은퇴·상속 준비 관찰값을 만든 뒤, Gemma Reasoner가 위험 해석과 다음 행동을 결정합니다. 마지막 응답은 Privacy Gate를 통과한 카드와 JSON trace로 제공됩니다.
 
 ## 에이전트
 
@@ -79,7 +71,7 @@ flowchart LR
 
 ## 페르소나
 
-일부러 작게 유지했습니다. 넓게 늘리는 대신, 같은 가족 안에서 공개 범위가 갈리는 상황을 깊게 보여줍니다.
+페르소나는 네 명의 가족 구성원으로 구성합니다. 같은 가족 안에서 공개 범위가 갈리는 상황을 깊게 보여줍니다.
 
 | ID | 역할 | 핵심 상황 | 공개 정책 |
 | --- | --- | --- | --- |
@@ -229,6 +221,7 @@ jb-finai-family-care-agent-fe/
 paper/         # 조사, 제출 전략, 보고서 초안
 scripts/       # 데이터 수집 및 제출 문서 생성 스크립트
 data/          # 대회 원본 자료와 외부 수집 원본
+docs/          # 이미지 중심 소개 페이지와 서비스 다이어그램
 ```
 
 ## 현재 상태
@@ -244,4 +237,4 @@ data/          # 대회 원본 자료와 외부 수집 원본
 
 ## 한계
 
-이 MVP는 세무·투자 결정을 확정 제공하지 않습니다. 상속세, 증여세, 투자상품 추천은 상담 준비 리스크와 확인 필요성만 안내합니다. 실제 서비스에서는 금융회사 내부 정책, 상담원 승인, 전문가 연결, 마이데이터 연동이 필요합니다.
+서비스는 세무·투자 결정을 확정 제공하지 않습니다. 상속세, 증여세, 투자상품 추천은 상담 준비 리스크와 확인 필요성만 안내합니다. 실제 운영에서는 금융회사 내부 정책, 상담원 승인, 전문가 연결, 마이데이터 연동이 필요합니다.
