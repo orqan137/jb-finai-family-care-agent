@@ -1,4 +1,4 @@
-import json
+﻿import json
 import random
 import time
 import urllib.parse
@@ -12,7 +12,7 @@ NEMOTRON_DIR = DATA_DIR / "personas" / "nvidia_nemotron_personas_korea"
 METADATA_DIR = DATA_DIR / "metadata"
 FINANCE_DIR = DATA_DIR / "finance" / "raw"
 CHAT_DIR = DATA_DIR / "personas" / "korean_persona_chat" / "raw"
-BACKEND_PERSONA_DIR = ROOT / "jb-hack-be" / "data" / "personas"
+BACKEND_PERSONA_DIR = ROOT / "jb-finai-family-care-agent-be" / "data" / "personas"
 
 NEMOTRON_DATASET = "nvidia/Nemotron-Personas-Korea"
 PERSONA_CHAT_DATASETS = [

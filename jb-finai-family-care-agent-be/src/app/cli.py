@@ -13,6 +13,7 @@ def run_demo(save_path=None, show_json=False):
     result = orchestrate()
 
     print("# 우리 가족 안심금융 Agent MVP")
+    print_section("Gemma 판단 요약", result["answer"]["llm_brain"])
     print_section("통합 WM 요약", result["answer"]["family_wm_overview"])
     print_section("보호자 알림", result["answer"]["guardian_alert"])
     print_section("건강/보험 리스크", result["answer"]["health_insurance_risk"])

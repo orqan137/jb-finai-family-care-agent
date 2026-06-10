@@ -1,4 +1,4 @@
-# 우리 가족 안심금융 Agent 제출 체크리스트
+﻿# 우리 가족 안심금융 Agent 제출 체크리스트
 
 ## 대회 주제 적합성
 
@@ -12,26 +12,26 @@
 
 | 대회 예시 기능 | 구현 여부 | 구현 위치 |
 | --- | --- | --- |
-| 자산, 연금, 부동산 통합 분석 | 충족 | `FamilyWMInsightAgent`, `jb-hack-be/data/demo_data.json/assets` |
+| 자산, 연금, 부동산 통합 분석 | 충족 | `FamilyWMInsightAgent`, `jb-finai-family-care-agent-be/data/demo_data.json/assets` |
 | 개인별 재무 상황에 맞는 인사이트 | 충족 | `LifeStageRouter`, `ManagerWMImpactAgent`, `ChildFinanceCoachAgent` |
 | 이상거래 탐지 및 가족/보호자 알림 | 충족 | `ParentSafetyAgent`, `ConsentPrivacyGate`, 보호자 알림 카드 |
-| 건강, 보험 등 이종 데이터 연계 | 충족 | `HealthInsuranceRiskAgent`, `jb-hack-be/data/demo_data.json/health`, `insurance` |
+| 건강, 보험 등 이종 데이터 연계 | 충족 | `HealthInsuranceRiskAgent`, `jb-finai-family-care-agent-be/data/demo_data.json/health`, `insurance` |
 | 사용자 특성별 대화/안내 방식 | 충족 | `life_stage`, `intervention_style`, 세대별 메시지 |
 | 상담/영업점 연결 | 충족 | `BankAdvisorHandoffAgent`, `bank_advisors`, `consultations` |
 | Agent 오케스트레이션 증명 | 충족 | `trace` 14단계, JSON audit artifact |
-| 장기기억/피드백 반영 | 충족 | `ReflectionAgent`, `jb-hack-be/runtime/memory_runtime.json` |
+| 장기기억/피드백 반영 | 충족 | `ReflectionAgent`, `jb-finai-family-care-agent-be/runtime/memory_runtime.json` |
 | 개인정보 보호/동의 기반 공유 | 충족 | `policy.py`, `redact_transaction`, `consents` |
 
 ## 실행 산출물
 
 | 산출물 | 상태 |
 | --- | --- |
-| CLI MVP | `cd jb-hack-be && python -m src.app.main` |
-| 웹 데모 | `cd jb-hack-be && python -m src.app.main --web --port 8000` |
+| CLI MVP | `cd jb-finai-family-care-agent-be && python -m src.app.main` |
+| 웹 데모 | `cd jb-finai-family-care-agent-be && python -m src.app.main --web --port 8000` |
 | API 실행 | `POST /agent/run` |
-| 실행 결과 JSON | `jb-hack-be/runtime/demo_run.json` |
-| 장기기억 저장 | `jb-hack-be/runtime/memory_runtime.json` |
-| 기능 설명 | `jb-hack-be/README.md` |
+| 실행 결과 JSON | `jb-finai-family-care-agent-be/runtime/demo_run.json` |
+| 장기기억 저장 | `jb-finai-family-care-agent-be/runtime/memory_runtime.json` |
+| 기능 설명 | `jb-finai-family-care-agent-be/README.md` |
 | 연구/근거 문서 | `paper/` |
 
 ## 시연영상 구성
@@ -55,4 +55,4 @@
 - 알림은 실제 발송보다 승인 가능한 알림 초안으로 구현했다.
 - 전담 은행원과 최근 상담 이력도 Agent 입력으로 쓰되, 상담 원문과 민감정보는 동의 범위 안에서만 노출한다.
 - 금융상품 추천은 하지 않고, 위험 요약과 상담 연결 권고로 제한했다.
-- Gemma 응답이 불안정해도 정책/마스킹/위험판단은 규칙 기반으로 안정적으로 동작한다.
+- Gemma는 실행 우선순위와 위험 해석을 담당하고, 정책/마스킹/수치 계산은 규칙 기반 tool과 gate가 검증한다.

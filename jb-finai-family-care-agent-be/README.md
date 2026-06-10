@@ -1,4 +1,4 @@
-# 우리 가족 안심금융 Agent Backend
+﻿# 우리 가족 안심금융 Agent Backend
 
 JB금융그룹 Fin:AI Challenge 지정주제 1, LifeLong WM AI Agent를 가족 단위로 확장한 FastAPI MVP입니다.
 
@@ -6,15 +6,18 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, LifeLong WM AI Agent를 가족 �
 
 - `FamilyOrchestrator`: 전체 실행 계획 수립
 - `LifeStageRouter`: 청소년, 청년, 중년 관리자, 고령 부모별 라우팅
-- `ConsentPrivacyGate`: 가족 간 자산/소비 정보 접근 범위 판정
+- `GemmaPlannerAgent`: 요청자 맥락과 이벤트를 보고 실행 우선순위 판단
 - `MemoryRouter`: 장기 메모리 검색
+- `MemorySecurityGate`: 분석용 메모리와 응답 노출 메모리 분리
 - 전문 서브에이전트: WM 요약, 이상거래, 건강/보험 리스크, 은퇴 영향, 은행원 handoff, 자녀 코칭
+- `GemmaRiskReasoningAgent`: tool 관찰값을 읽고 위험 해석과 다음 행동 판단
+- `ConsentPrivacyGate`: 가족 간 자산/소비/상담 정보 접근 범위 판정
 - `ReflectionAgent`: 다음 상담에 쓸 실행 기억 저장
 
 ## 구조
 
 ```text
-jb-hack-be/
+jb-finai-family-care-agent-be/
   src/
     app/       # CLI/FastAPI 실행 진입점
     api/       # FastAPI app, routes, schemas
@@ -29,7 +32,7 @@ jb-hack-be/
     memory_runtime.json
 ```
 
-루트 `data/`는 대회 원본 자료와 외부 수집 원본입니다. 백엔드 실행 데이터는 `jb-hack-be/data/`에 둡니다.
+루트 `data/`는 대회 원본 자료와 외부 수집 원본입니다. 백엔드 실행 데이터는 `jb-finai-family-care-agent-be/data/`에 둡니다.
 
 ## 설치
 
@@ -85,7 +88,7 @@ GET  /memory/reflections
 | 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` |
 | 사용자 특성별 적응형 안내 | `LifeStageRouter` + 생애주기별 메시지 |
 | 상담/영업점 연결 | `BankAdvisorHandoffAgent` + 상담 이력 공개 정책 |
-| Agent orchestration | `orchestrate()` + `agent_graph` + `trace` |
+| Agent orchestration | `GemmaPlannerAgent`, `GemmaRiskReasoningAgent`, `orchestrate()`, `trace` |
 | 장기 메모리 | `ReflectionAgent` + `runtime/memory_runtime.json` |
 
 ## LLM
@@ -97,4 +100,9 @@ GEMMA_BASE_URL=http://113.198.66.78:13127/v1
 GEMMA_MODEL=google/gemma-4-E2B-it
 ```
 
-LLM은 알림 문구 생성 보조만 담당합니다. 위험 판단, 권한 판정, 마스킹은 코드 정책이 담당합니다.
+Gemma는 두 위치에서 판단에 참여합니다.
+
+- `GemmaPlannerAgent`: 요청자, 가족 구성원, 이벤트, memory tag를 보고 실행 우선순위와 커뮤니케이션 전략을 결정
+- `GemmaRiskReasoningAgent`: fraud score와 policy 관찰값을 읽고 위험 해석, 알림 대상, 다음 행동을 결정
+
+계산과 제한은 별도로 고정합니다. 이상거래 점수, 은퇴 영향, 보험/상속 준비 점검은 Python tool이 계산하고, 권한 판정과 마스킹은 `ConsentPrivacyGate`와 `MemorySecurityGate`가 강제합니다.

@@ -1,4 +1,4 @@
-# HuggingFace Persona/Finance 데이터 검토
+﻿# HuggingFace Persona/Finance 데이터 검토
 
 ## 결론
 
@@ -17,7 +17,7 @@ HuggingFace에는 persona 관련 데이터가 여러 개 있지만, 우리 가�
 | --- | --- |
 | `data/huggingface/personas/nvidia_nemotron_personas_korea/raw/nemotron_personas_korea_sampled_rows.json` | 여러 offset에서 뽑은 원본 샘플 |
 | `data/huggingface/personas/nvidia_nemotron_personas_korea/processed/family_lifecycle_persona_seeds.json` | 데모용 생애주기 균형 seed 170개 |
-| `jb-hack-be/data/personas/nvidia_persona_family_balanced_seeds.json` | 백엔드 실행용 동기화 seed |
+| `jb-finai-family-care-agent-be/data/personas/nvidia_persona_family_balanced_seeds.json` | 백엔드 실행용 동기화 seed |
 
 균형 seed 분포:
 

@@ -8,7 +8,11 @@ class PersonaOrchestrationTest(unittest.TestCase):
         result = orchestrate("admin_01")
 
         self.assertEqual(result["agent_framework"], "custom_lightweight_orchestration")
-        self.assertEqual(len(result["trace"]), 14)
+        self.assertEqual(len(result["trace"]), 16)
+        self.assertIn("llm_plan", result["artifacts"])
+        self.assertIn(result["artifacts"]["llm_plan"]["source"], {"gemma", "fallback"})
+        self.assertIn("llm_brain", result["decision_summary"])
+        self.assertIn(result["artifacts"]["parent_alert"]["llm_reasoning"]["source"], {"gemma", "fallback"})
         self.assertEqual(result["artifacts"]["parent_alert"]["policy"]["scope"], "alert_only")
         self.assertEqual(result["artifacts"]["parent_alert"]["redacted_transaction"]["amount"], "고액")
         self.assertEqual(
@@ -65,6 +69,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
                 self.assertEqual(result["trace"][0]["handoff_to"], "LifeStageRouter")
                 self.assertTrue(result["agent_graph"]["agents"])
                 self.assertTrue(result["execution_plan"])
+                self.assertIn("GemmaPlannerAgent", [item["agent"] for item in result["trace"]])
+                self.assertIn("GemmaRiskReasoningAgent", [item["agent"] for item in result["trace"]])
                 self.assertIn("estate_tax", result["artifacts"])
                 self.assertIn("advisor_handoffs", result["artifacts"])
                 self.assertNotIn("확정 세액", result["answer"]["estate_tax_readiness"])

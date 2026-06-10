@@ -92,6 +92,7 @@ HTML = """<!doctype html>
     const jsonPanel = document.getElementById("jsonPanel");
     const jsonEl = document.getElementById("json");
     const cardSpecs = [
+      ["Gemma 판단", "LLM Planner/Reasoner", "llm_brain"],
       ["통합 WM 요약", "자산/연금/부동산", "family_wm_overview"],
       ["보호자 알림", "이상거래 탐지", "guardian_alert"],
       ["건강/보험 리스크", "이종 데이터 연계", "health_insurance_risk"],

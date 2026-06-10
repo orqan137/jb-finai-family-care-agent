@@ -1,8 +1,6 @@
-import json
-
 from src.core.config import GEMMA_BASE_URL, GEMMA_MODEL
 from src.core.data_store import append_reflection, load_demo_data, load_persona_seeds, relevant_memories
-from src.core.llm_client import call_gemma
+from src.core.llm_client import call_gemma_json
 from src.core.policy import policy_decision, redact_transaction
 from src.core.trace import add_trace
 from src.tools.financial_tools import (
@@ -36,9 +34,19 @@ AGENT_GRAPH = {
             "inputs": ["memories", "consents", "requester_id"],
         },
         {
+            "name": "GemmaPlannerAgent",
+            "role": "요청자·가족·위험 이벤트를 읽고 이번 실행의 우선순위와 상담 전략을 판단",
+            "inputs": ["family", "events", "memories", "available_agents"],
+        },
+        {
             "name": "ParentSafetyAgent",
             "role": "고령 부모의 이상거래를 탐지하고 보호자 알림 초안을 생성",
             "inputs": ["transactions", "events", "consents", "memory"],
+        },
+        {
+            "name": "GemmaRiskReasoningAgent",
+            "role": "tool 관찰값과 동의 범위를 근거로 위험 해석, 알림 대상, 다음 행동을 판단",
+            "inputs": ["fraud_score", "risk_reasons", "policy", "redacted_transaction"],
         },
         {
             "name": "HealthInsuranceRiskAgent",
@@ -76,10 +84,11 @@ AGENT_GRAPH = {
 
 EXECUTION_PLAN = [
     "가족 구성원과 생애주기별 데이터 요구를 라우팅한다.",
+    "GemmaPlannerAgent가 요청자 맥락과 이벤트를 읽고 실행 우선순위를 판단한다.",
     "민감정보는 ConsentPrivacyGate에서 먼저 접근 범위를 판정한다.",
     "장기 메모리는 분석에는 활용하되, 응답에는 동의 범위 안에서만 노출한다.",
     "자산/연금/부동산 통합 요약을 생성한다.",
-    "고령 부모의 이상거래 위험을 탐지하고 보호자 알림을 작성한다.",
+    "고령 부모의 이상거래 위험을 tool로 계산하고 GemmaRiskReasoningAgent가 다음 행동을 판단한다.",
     "건강/보험 데이터를 재무 부담 리스크로 연결한다.",
     "관리자 은퇴 준비에 미치는 영향을 요약한다.",
     "상속/증여는 확정 세액 계산이 아니라 준비 리스크와 전문가 연결 필요성을 점검한다.",
@@ -88,6 +97,141 @@ EXECUTION_PLAN = [
     "10대 자녀에게 용돈 코칭 메시지를 제공한다.",
     "실행 결과를 reflection memory로 저장한다.",
 ]
+
+
+LLM_PLANNER_FALLBACK = {
+    "intent": "family_financial_care",
+    "priority_agents": [
+        "ParentSafetyAgent",
+        "ConsentPrivacyGate",
+        "HealthInsuranceRiskAgent",
+        "ManagerWMImpactAgent",
+        "BankAdvisorHandoffAgent",
+    ],
+    "risk_focus": ["elder_fraud", "privacy_minimization", "advisor_handoff"],
+    "communication_strategy": "요청자에게 필요한 위험 신호와 다음 행동만 짧게 안내한다.",
+    "privacy_assumption": "가족이라도 상세 자산·거래·상담 원문은 본인 동의 전 비공개로 둔다.",
+    "human_handoff": "고위험 이상거래와 세무/투자 판단은 전담 은행원 또는 전문가 상담으로 넘긴다.",
+}
+
+RISK_REASONING_FALLBACK = {
+    "urgency_level": "high",
+    "reasoning": "고액, 신규 수취인, 문자 링크 유입이 함께 관찰되어 즉시 확인이 필요합니다.",
+    "notify_target": "guardian_or_owner",
+    "next_action": "본인 확인, 이체 중단 확인, 전담 은행원 상담 연결을 진행합니다.",
+    "explanation_style": "쉬운 말, 짧은 문장, 민감정보 최소 노출",
+    "privacy_constraints": "상세 금액과 수취인은 동의 범위 밖이면 공개하지 않습니다.",
+    "customer_message": "보호자님, 최근 부모님 계좌에서 의심 이체 시도가 감지되었습니다. 상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다.",
+}
+
+
+def member_by_id(data, member_id):
+    return next(member for member in data["family"] if member["id"] == member_id)
+
+
+def gemma_planner_agent(data, trace, requester_id, lifecycle_routes, memories):
+    requester = member_by_id(data, requester_id)
+    context = {
+        "requester": {
+            "id": requester["id"],
+            "role": requester["role"],
+            "life_stage": requester["life_stage"],
+            "intervention_style": requester["intervention_style"],
+        },
+        "family_routes": lifecycle_routes,
+        "events": [
+            {
+                "id": event["id"],
+                "subject_id": event["subject_id"],
+                "type": event["type"],
+                "description": event["description"],
+            }
+            for event in data.get("events", [])
+        ],
+        "memory_tags": [tag for memory in memories for tag in memory.get("tags", [])],
+        "available_agents": [agent["name"] for agent in AGENT_GRAPH["agents"]],
+        "constraints": [
+            "Do not expose private memory in the response.",
+            "Do not provide exact tax calculation or investment product recommendation.",
+            "Use bank advisor handoff for high-risk or regulated actions.",
+        ],
+    }
+    plan, source = call_gemma_json(
+        "Decide the execution focus for this family financial care agent run.",
+        context,
+        LLM_PLANNER_FALLBACK,
+    )
+    result = {**plan, "source": source}
+    add_trace(
+        trace,
+        "GemmaPlannerAgent",
+        "reason_about_execution_focus",
+        context,
+        result,
+        phase="reason",
+        handoff_to="MemoryRouter",
+    )
+    return result
+
+
+def gemma_risk_reasoning_agent(data, trace, requester_id, parent_id, tx, score, reasons, policy, redacted_tx):
+    if not policy["alert_allowed"]:
+        result = {
+            **RISK_REASONING_FALLBACK,
+            "urgency_level": "hidden",
+            "reasoning": "요청자에게 부모님 이상거래 알림을 공개할 동의가 없어 LLM 판단 호출을 생략했습니다.",
+            "notify_target": "none",
+            "next_action": "부모님 본인에게 공유 동의를 먼저 요청합니다.",
+            "privacy_constraints": "권한 없는 요청자에게는 tool 관찰값과 거래 맥락을 LLM에도 전달하지 않습니다.",
+            "customer_message": "부모님 이상거래 알림은 동의 범위 밖이므로 공개하지 않습니다.",
+            "source": "privacy_block",
+        }
+        add_trace(
+            trace,
+            "GemmaRiskReasoningAgent",
+            "skip_private_observation_without_consent",
+            {"requester_id": requester_id, "subject_id": parent_id, "policy": policy},
+            result,
+            phase="guard",
+            handoff_to="ConsentPrivacyGate",
+        )
+        return result
+
+    context = {
+        "requester_id": requester_id,
+        "subject_id": parent_id,
+        "fraud_observation": {
+            "risk_score": score,
+            "risk_reasons": reasons,
+            "redacted_transaction": redacted_tx,
+        },
+        "policy": policy,
+        "advisor_assignment": next(
+            (assignment for assignment in data.get("advisor_assignments", []) if assignment["subject_id"] == parent_id),
+            None,
+        ),
+        "constraints": [
+            "Use the fraud tool result as observation, not as a detail disclosure permission.",
+            "If policy is not owner/shared, keep exact amount and merchant hidden.",
+            "Recommend confirmation or handoff instead of irreversible financial action.",
+        ],
+    }
+    reasoning, source = call_gemma_json(
+        "Interpret this elder fraud observation and decide urgency, notify target, next action, and a short Korean customer_message.",
+        context,
+        RISK_REASONING_FALLBACK,
+    )
+    result = {**reasoning, "source": source}
+    add_trace(
+        trace,
+        "GemmaRiskReasoningAgent",
+        "interpret_tool_observation",
+        context,
+        result,
+        phase="reason",
+        handoff_to="ConsentPrivacyGate",
+    )
+    return result
 
 
 def family_wm_agent(data, trace, requester_id):
@@ -110,36 +254,23 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
     policy = policy_decision(data, requester_id, parent_id, "fraud_alert", "guardian_safety")
     redacted_tx = redact_transaction(tx, policy["scope"])
 
-    if policy["alert_allowed"]:
-        fallback = (
-            "보호자님, 최근 부모님 계좌에서 낯선 수취인에게 고액 이체 시도가 감지되었습니다. "
-            "상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다."
-        )
-        message, source = call_gemma(
-            "보호자에게 보낼 의심 거래 알림을 한국어로 2문장 작성하세요.",
-            json.dumps(
-                {
-                    "risk_score": score,
-                    "risk_reasons": reasons,
-                    "privacy_scope": policy["scope"],
-                    "redacted_transaction": redacted_tx,
-                },
-                ensure_ascii=False,
-            ),
-            fallback,
-        )
-    else:
-        message = "부모님 이상거래 알림은 동의 범위 밖이므로 공개하지 않습니다."
-        source = "privacy_block"
-
     add_trace(
         trace,
         "ParentSafetyAgent",
         "fraud_score",
         {"tx_id": tx["id"], "reasons": reasons, "score": score},
         {"risk_level": "high" if score >= 0.75 else "medium"},
-        handoff_to="ConsentPrivacyGate",
+        handoff_to="GemmaRiskReasoningAgent",
     )
+    llm_reasoning = gemma_risk_reasoning_agent(data, trace, requester_id, parent_id, tx, score, reasons, policy, redacted_tx)
+
+    if policy["alert_allowed"]:
+        message = llm_reasoning["customer_message"]
+        source = llm_reasoning["source"]
+    else:
+        message = llm_reasoning["customer_message"]
+        source = llm_reasoning["source"]
+
     add_trace(
         trace,
         "ConsentPrivacyGate",
@@ -153,6 +284,7 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
         "risk_reasons": reasons,
         "policy": policy,
         "redacted_transaction": redacted_tx,
+        "llm_reasoning": llm_reasoning,
         "guardian_alert": message,
         "message_source": source,
     }
@@ -391,6 +523,7 @@ def memory_security_gate(data, trace, requester_id, owner_id, memories):
 
 
 def build_decision_summary(
+    llm_plan,
     parent_alert,
     health_insurance,
     wm_impact,
@@ -426,6 +559,13 @@ def build_decision_summary(
             "analysis_memory_ids": memory_security["analysis_memory_ids"],
             "response_memory_ids": memory_security["response_memory_ids"],
             "private_memory_exposed_count": memory_security["private_memory_exposed_count"],
+        },
+        "llm_brain": {
+            "planner_source": llm_plan["source"],
+            "risk_reasoning_source": parent_alert["llm_reasoning"]["source"],
+            "priority_agents": llm_plan["priority_agents"],
+            "risk_focus": llm_plan["risk_focus"],
+            "communication_strategy": llm_plan["communication_strategy"],
         },
         "family_actions": [
             health_insurance["summary"],
@@ -477,6 +617,7 @@ def orchestrate(requester_id="admin_01"):
     )
 
     parent_memories = relevant_memories(data, "parent_01", include_private=True)
+    llm_plan = gemma_planner_agent(data, trace, requester_id, lifecycle_routes, parent_memories)
     add_trace(
         trace,
         "MemoryRouter",
@@ -499,6 +640,7 @@ def orchestrate(requester_id="admin_01"):
     reflection = reflection_agent(trace)
 
     decision_summary = build_decision_summary(
+        llm_plan,
         parent_alert,
         health_insurance,
         wm_impact,
@@ -518,6 +660,7 @@ def orchestrate(requester_id="admin_01"):
         "execution_plan": EXECUTION_PLAN,
         "decision_summary": decision_summary,
         "answer": {
+            "llm_brain": llm_plan["communication_strategy"],
             "family_wm_overview": family_overview["summary"],
             "guardian_alert": parent_alert["guardian_alert"],
             "health_insurance_risk": health_insurance["summary"],
@@ -536,6 +679,7 @@ def orchestrate(requester_id="admin_01"):
             "seed_count": len(persona_seed_info.get("seeds", [])),
         },
         "artifacts": {
+            "llm_plan": llm_plan,
             "family_overview": family_overview,
             "memory_security": memory_security,
             "parent_alert": parent_alert,

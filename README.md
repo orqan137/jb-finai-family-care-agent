@@ -1,4 +1,4 @@
-# JB Fin:AI Family Care Agent
+﻿# JB Fin:AI Family Care Agent
 
 JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출용 MVP입니다.
 
@@ -24,38 +24,23 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent** 제출�
 
 1. **Agent-first**: 모든 주요 기능은 Agent 실행 단위로 분리하고 trace를 남깁니다.
 2. **Privacy-first**: 가족이라도 상세 자산, 거래, 상담 원문은 기본 비공개입니다.
-3. **Tool-first 판단**: 위험 점수, 권한 판정, 마스킹은 코드와 tool이 담당합니다.
-4. **LLM은 보조**: Gemma는 알림 문구 생성만 돕고, 금융 판단 주체가 아닙니다.
+3. **LLM-as-brain**: Gemma가 실행 우선순위, 위험 해석, 다음 행동을 판단합니다.
+4. **Tool/Gate 검증**: 계산, 권한 판정, 마스킹은 코드와 tool이 검증하고 제한합니다.
 
 ## 핵심 흐름
 
-```text
-사용자 / Demo UI
-  ↓
-FastAPI Backend
-  ↓
-FamilyOrchestrator
-  ↓
-LifeStageRouter
-  ↓
-MemoryRouter
-  ↓
-MemorySecurityGate
-  ↓
-전문 Agent
-  - FamilyWMInsightAgent
-  - ParentSafetyAgent
-  - HealthInsuranceRiskAgent
-  - ManagerWMImpactAgent
-  - EstateTaxReadinessAgent
-  - BankAdvisorHandoffAgent
-  - ChildFinanceCoachAgent
-  ↓
-ConsentPrivacyGate
-  ↓
-Gemma/vLLM 문구 생성 보조 + fallback
-  ↓
-응답 카드 + JSON trace + reflection memory
+```mermaid
+flowchart LR
+    UI["React FE"] --> API["FastAPI Backend"]
+    API --> O["FamilyOrchestrator"]
+    O --> R["LifeStageRouter"]
+    R --> GP["GemmaPlannerAgent"]
+    GP --> M["MemoryRouter"]
+    M --> MG["MemorySecurityGate"]
+    MG --> T["Tool Agents"]
+    T --> GR["GemmaRiskReasoningAgent"]
+    GR --> G["ConsentPrivacyGate"]
+    G --> OUT["Cards · JSON Trace · Reflection Memory"]
 ```
 
 프레임워크는 직접 쓰지 않았습니다. Hermes, OpenClaw, Letta, LangGraph, AutoGen, CrewAI의 memory/orchestration 패턴을 참고하되, 대회 MVP에 맞게 `custom_lightweight_orchestration`으로 단순화했습니다.
@@ -66,9 +51,11 @@ Gemma/vLLM 문구 생성 보조 + fallback
 | --- | --- | --- | --- |
 | `FamilyOrchestrator` | 이번 요청에서 어떤 Agent를 실행할지 계획 | requester, family profile | execution plan |
 | `LifeStageRouter` | 고령 부모/중년 관리자/자녀별 경로 분기 | life_stage, intervention_style | lifecycle routes |
+| `GemmaPlannerAgent` | 요청자 맥락을 보고 실행 우선순위와 커뮤니케이션 전략 판단 | family, events, memory tags | LLM execution focus |
 | `MemorySecurityGate` | 장기 메모리를 분석용과 응답 노출용으로 분리 | memories, consents | memory disclosure report |
 | `FamilyWMInsightAgent` | 가족 전체 WM 리스크 요약 | assets, pension, debt | family WM overview |
 | `ParentSafetyAgent` | 고령 부모 이상거래 탐지 | transactions, fraud tool | guardian alert |
+| `GemmaRiskReasoningAgent` | tool 관찰값을 읽고 위험도, 알림 대상, 다음 행동 판단 | fraud score, policy, redacted tx | LLM risk reasoning |
 | `HealthInsuranceRiskAgent` | 건강/보험 공백을 재무 리스크로 연결 | health, insurance | risk summary |
 | `ManagerWMImpactAgent` | 부모 부양이 은퇴 준비에 미치는 영향 판단 | medical spend, retirement tool | saving impact band |
 | `EstateTaxReadinessAgent` | 상속/증여 준비 리스크 점검 | estate data, documents | consultation checklist |
@@ -111,23 +98,34 @@ Gemma/vLLM 문구 생성 보조 + fallback
 
 ## 빠른 실행
 
+백엔드:
+
 ```powershell
-cd jb-hack-be
+cd jb-finai-family-care-agent-be
 python -m pip install -r requirements.txt
 python -m src.app.main --web --port 8000
+```
+
+프론트:
+
+```powershell
+cd jb-finai-family-care-agent-fe
+npm install
+npm run dev
 ```
 
 접속:
 
 ```text
-Demo UI:      http://127.0.0.1:8000
+React FE:     http://127.0.0.1:5173
+Backend UI:   http://127.0.0.1:8000
 Swagger Docs: http://127.0.0.1:8000/docs
 ```
 
 CLI로 바로 실행:
 
 ```powershell
-cd jb-hack-be
+cd jb-finai-family-care-agent-be
 python -m src.app.main --no-save
 ```
 
@@ -138,7 +136,27 @@ GEMMA_BASE_URL=http://113.198.66.78:13127/v1
 GEMMA_MODEL=google/gemma-4-E2B-it
 ```
 
-Gemma가 실패해도 fallback 메시지로 데모는 계속 동작합니다.
+Gemma는 `GemmaPlannerAgent`와 `GemmaRiskReasoningAgent`에서 판단을 수행합니다. 네트워크나 모델 오류가 있어도 fallback 판단으로 trace 구조는 유지됩니다.
+
+## Agent 판단 파이프라인
+
+```mermaid
+sequenceDiagram
+    participant User as 요청자
+    participant Planner as GemmaPlannerAgent
+    participant Memory as MemorySecurityGate
+    participant Tools as Financial Tools
+    participant Reasoner as GemmaRiskReasoningAgent
+    participant Gate as ConsentPrivacyGate
+    participant Output as Response
+
+    User->>Planner: 가족 구성원과 이벤트 맥락
+    Planner->>Memory: 우선순위와 커뮤니케이션 전략
+    Memory->>Tools: 노출 가능한 기억과 분석용 기억 분리
+    Tools->>Reasoner: 이상거래 점수, 보험/은퇴/상속 관찰값
+    Reasoner->>Gate: 위험 해석과 다음 행동
+    Gate->>Output: 동의 범위 내 마스킹 응답과 trace
+```
 
 ## API
 
@@ -162,7 +180,7 @@ GET  /memory/reflections
 ## 테스트
 
 ```powershell
-cd jb-hack-be
+cd jb-finai-family-care-agent-be
 python -m unittest tests.test_persona_orchestration
 ```
 
@@ -188,7 +206,7 @@ python -m unittest tests.test_persona_orchestration
 ## 폴더 구조
 
 ```text
-jb-hack-be/
+jb-finai-family-care-agent-be/
   src/
     app/       # CLI/FastAPI 실행 진입점
     api/       # routes, schemas, demo server
@@ -201,29 +219,28 @@ jb-hack-be/
   tests/
   runtime/
 
+jb-finai-family-care-agent-fe/
+  src/
+    App.jsx
+    main.jsx
+    styles.css
+  vite.config.js
+
 paper/         # 조사, 제출 전략, 보고서 초안
 scripts/       # 데이터 수집 및 제출 문서 생성 스크립트
-submission/    # MVP 제안서와 기능명세서 산출물
 data/          # 대회 원본 자료와 외부 수집 원본
 ```
-
-## 제출 산출물
-
-예선 제출 중심은 배포 URL이 아니라 PDF와 시연영상입니다.
-
-- `submission/drafts/MVP제안서_v2_우리_가족_안심금융_Agent.pdf`
-- `submission/drafts/기능명세서_v2_우리_가족_안심금융_Agent.pdf`
-- 시연영상: 5분 이내, 100MB 이하
 
 ## 현재 상태
 
 - FastAPI 백엔드 구현 완료
+- React 프론트엔드 폴더 구성 완료
 - 로컬 Gemma/vLLM 호환 endpoint 연동
+- Gemma Planner/Reasoner Agent 구현
 - Agent orchestration trace 구현
 - MemorySecurityGate와 ConsentPrivacyGate 구현
 - BankAdvisorHandoffAgent 구현
 - 페르소나별 unittest 추가
-- 제출용 PPTX/PDF/DOCX 초안 생성 완료
 
 ## 한계
 

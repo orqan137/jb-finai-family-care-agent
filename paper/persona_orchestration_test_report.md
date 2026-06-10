@@ -1,11 +1,11 @@
-# 페르소나별 Agent Orchestration 테스트 리포트
+﻿# 페르소나별 Agent Orchestration 테스트 리포트
 
 실행일: 2026-06-09 KST
 
 ## 테스트 명령
 
 ```powershell
-cd jb-hack-be
+cd jb-finai-family-care-agent-be
 & 'C:\Users\castle\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe' -m unittest tests.test_persona_orchestration
 ```
 

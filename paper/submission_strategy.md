@@ -1,4 +1,4 @@
-# JB Fin:AI Challenge 제출 전략
+﻿# JB Fin:AI Challenge 제출 전략
 
 확인일: 2026-06-09 KST  
 대회 페이지: https://daker.ai/public/hackathons/jb-fin-ai-challenge
@@ -224,7 +224,7 @@ LifeStageRouter → MemoryRouter
   ↓
 ConsentPrivacyGate
   ↓
-Gemma/vLLM 문구 생성 보조 + fallback
+Gemma Planner/Reasoner 판단 + fallback
   ↓
 응답 카드 + JSON trace + reflection memory
 ```
@@ -293,10 +293,10 @@ trace와 reflection memory 저장
 
 코드 위치:
 
-- `jb-hack-be/src/agents/family_wm.py`
-- `jb-hack-be/src/core/policy.py`
-- `jb-hack-be/src/tools/financial_tools.py`
-- `jb-hack-be/src/api/server.py`
+- `jb-finai-family-care-agent-be/src/agents/family_wm.py`
+- `jb-finai-family-care-agent-be/src/core/policy.py`
+- `jb-finai-family-care-agent-be/src/tools/financial_tools.py`
+- `jb-finai-family-care-agent-be/src/api/server.py`
 
 ### 7. 기능 변경이력
 

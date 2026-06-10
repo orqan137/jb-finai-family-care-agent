@@ -1,4 +1,4 @@
-# JB Fin:AI Challenge Research Pack
+﻿# JB Fin:AI Challenge Research Pack
 
 이 폴더는 JB금융그룹 Fin:AI Challenge의 지정주제 1, LifeLong WM AI Agent를 위한 조사 자료입니다.
 
@@ -78,7 +78,7 @@ FamilyOrchestrator
 ## 추천 코드 구조
 
 ```text
-jb-hack-be/
+jb-finai-family-care-agent-be/
   src/
     app/
     api/
@@ -89,4 +89,4 @@ jb-hack-be/
   runtime/
 ```
 
-루트에는 대회 원본 `data/`와 조사 문서 `paper/`만 두고, 백엔드 코드는 `jb-hack-be/` 안에서 관리합니다.
+루트에는 대회 원본 `data/`와 조사 문서 `paper/`만 두고, 백엔드 코드는 `jb-finai-family-care-agent-be/` 안에서 관리합니다.

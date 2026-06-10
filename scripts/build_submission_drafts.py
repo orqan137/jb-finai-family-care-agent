@@ -1,4 +1,4 @@
-from copy import deepcopy
+﻿from copy import deepcopy
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import shutil
@@ -113,7 +113,7 @@ PPT_SLIDES = {
             f"서비스명: {SERVICE_NAME}\n"
             f"주제: {TOPIC}\n\n"
             "한줄소개: 가족 구성원의 생애주기와 동의 범위를 고려해 자산, 연금, 건강, 보험, 이상거래 리스크를 통합 관리하는 가족 단위 LifeLong WM AI Agent.\n\n"
-            "MVP 범위: FastAPI 기반 agent orchestration, persona/합성 금융 이벤트, privacy/memory gate, JSON trace, 로컬 Gemma/vLLM 문구 생성 보조."
+            "MVP 범위: FastAPI 기반 agent orchestration, persona/합성 금융 이벤트, privacy/memory gate, JSON trace, 로컬 Gemma/vLLM Planner·Reasoner."
         ),
     },
     3: {
@@ -138,7 +138,7 @@ PPT_SLIDES = {
             "3) 전문 Agent: WM 요약, 이상거래, 건강/보험, 은퇴 영향, 상속/증여 준비, 자녀 코칭\n"
             "4) ConsentPrivacyGate: 동의 범위별 마스킹\n"
             "5) ReflectionAgent: 실행 결과를 장기 메모리로 저장\n\n"
-            "LLM은 금융 판단 주체가 아니라 보호자 알림 문구 생성 보조로 사용합니다."
+            "Gemma는 실행 우선순위와 위험 해석을 담당하고, 계산·마스킹·동의 통제는 코드 기반 tool과 gate가 검증합니다."
         ),
     },
     5: {
@@ -352,7 +352,7 @@ def build_docx():
         "사용자/데모 UI → FastAPI Backend → FamilyOrchestrator",
         "LifeStageRouter → MemoryRouter → MemorySecurityGate",
         "FamilyWMInsightAgent, ParentSafetyAgent, HealthInsuranceRiskAgent, ManagerWMImpactAgent, EstateTaxReadinessAgent, ChildFinanceCoachAgent",
-        "ConsentPrivacyGate → Gemma/vLLM 문구 생성 보조 또는 fallback → 응답 카드/JSON trace/reflection memory",
+        "GemmaPlannerAgent/GemmaRiskReasoningAgent → ConsentPrivacyGate → 응답 카드/JSON trace/reflection memory",
     ])
     add_table(
         doc,
@@ -363,7 +363,7 @@ def build_docx():
             ["MemorySecurityGate", "분석에 쓰는 private memory와 응답에 노출 가능한 memory를 분리"],
             ["ConsentPrivacyGate", "동의 범위에 따라 거래, 자산, 건강, 상속 정보를 마스킹"],
             ["Tool Layer", "이상거래 점수, 의료비·보험 리스크, 은퇴 영향, 상속/증여 준비 리스크를 코드 기반으로 산출"],
-            ["LLM", "금융 판단 주체가 아니라 보호자 알림 등 자연어 문구 생성 보조"],
+            ["LLM", "실행 우선순위, 위험 해석, 다음 행동과 알림 문구 판단"],
         ],
         [1.8, 5.4],
     )
@@ -396,7 +396,7 @@ def build_docx():
         "데이터: NVIDIA Nemotron 기반 공개 persona seed + 합성 가족 금융 이벤트. 실제 개인정보 없음.",
         "참고 agent 구조: Hermes, OpenClaw, Letta, LangGraph, AutoGen, CrewAI의 memory/orchestration 패턴 검토.",
         "주의: 본 MVP는 세무·투자 결정을 확정 제공하지 않고 상담/확인 필요성을 안내한다.",
-        "구현 위치: jb-hack-be/src/agents/family_wm.py, jb-hack-be/src/tools/financial_tools.py",
+        "구현 위치: jb-finai-family-care-agent-be/src/agents/family_wm.py, jb-finai-family-care-agent-be/src/tools/financial_tools.py",
     ])
 
     add_heading(doc, "7. 기능 변경이력 (Change Log)")

@@ -185,7 +185,7 @@ def build_pptx():
         card(s, xs[i], 2.2, 1.72, 1.55, fills[i], h, b, heading_size=14, body_size=11.5)
         if i < len(steps) - 1:
             arrow(s, xs[i] + 1.78, 2.97, xs[i + 1] - 0.08, 2.97)
-    card(s, 1.0, 4.55, 11.3, 1.05, WHITE, "운영 원칙", "금융 판단·마스킹·리스크 산출은 코드/룰 기반 tool이 담당하고, LLM은 보호자 알림 문구 생성 보조로만 사용", heading_size=16, body_size=13)
+    card(s, 1.0, 4.55, 11.3, 1.05, WHITE, "운영 원칙", "Gemma가 우선순위와 위험 해석을 맡고, 계산·마스킹·동의 통제는 코드 기반 tool과 gate가 검증", heading_size=16, body_size=13)
     footer(s)
 
     # 5. Features
@@ -363,7 +363,7 @@ def build_docx():
         "사용자/데모 UI → FastAPI Backend → FamilyOrchestrator",
         "LifeStageRouter → MemoryRouter → MemorySecurityGate",
         "전문 Agent → ConsentPrivacyGate → 응답 카드/JSON trace/reflection memory",
-        "LLM은 금융 판단 주체가 아니라 보호자 알림 문구 생성 보조로 사용",
+        "Gemma Planner/Reasoner가 실행 우선순위와 위험 해석을 수행",
     ])
 
     doc_heading(doc, "3. 핵심 기능 명세")
@@ -482,7 +482,7 @@ def build_feature_pdf():
         "사용자/데모 UI → FastAPI Backend → FamilyOrchestrator",
         "LifeStageRouter → MemoryRouter → MemorySecurityGate",
         "전문 Agent → ConsentPrivacyGate → 응답 카드/JSON trace/reflection memory",
-        "LLM은 금융 판단 주체가 아니라 보호자 알림 문구 생성 보조로 사용",
+        "Gemma Planner/Reasoner가 실행 우선순위와 위험 해석을 수행",
     ])
 
     heading("3. 핵심 기능 명세")

@@ -11,9 +11,11 @@ __pycache__/
 .venv/
 venv/
 env/
+node_modules/
+dist/
 
-jb-hack-be/runtime/*.json
-!jb-hack-be/runtime/.gitkeep
+jb-finai-family-care-agent-be/runtime/*.json
+!jb-finai-family-care-agent-be/runtime/.gitkeep
 
 data/huggingface/
 data/competition/downloads/
@@ -32,4 +34,4 @@ agents/reference_repos/
 .DS_Store
 Thumbs.db
 
-submission/drafts/ppt_v2_preview/
+submission/

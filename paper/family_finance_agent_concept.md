@@ -1,4 +1,4 @@
-# 우리 가족 안심금융 Agent 컨셉
+﻿# 우리 가족 안심금융 Agent 컨셉
 
 대회 주제: 지정주제 1, LifeLong WM AI Agent
 
@@ -147,7 +147,7 @@ Family Profile Memory
 복잡한 프레임워크는 쓰지 않되, 백엔드답게 아래처럼 분리한다.
 
 ```text
-jb-hack-be/
+jb-finai-family-care-agent-be/
   src/
     app/
     api/
