@@ -1,6 +1,6 @@
 import unittest
 
-from src.agents.family_wm import orchestrate
+from src.orchestrator import orchestrate
 
 
 class PersonaOrchestrationTest(unittest.TestCase):
@@ -8,11 +8,13 @@ class PersonaOrchestrationTest(unittest.TestCase):
         result = orchestrate("admin_01")
 
         self.assertEqual(result["agent_framework"], "custom_lightweight_orchestration")
-        self.assertEqual(len(result["trace"]), 16)
+        self.assertGreaterEqual(len(result["trace"]), 16)
         self.assertIn("llm_plan", result["artifacts"])
-        self.assertIn(result["artifacts"]["llm_plan"]["source"], {"gemma", "fallback"})
+        self.assertIn("execution", result["decision_summary"])
+        self.assertIn("FamilyOrchestrator", [item["agent"] for item in result["trace"]])
+        self.assertIn(result["artifacts"]["llm_plan"]["source"], {"llm", "fallback"})
         self.assertIn("llm_brain", result["decision_summary"])
-        self.assertIn(result["artifacts"]["parent_alert"]["llm_reasoning"]["source"], {"gemma", "fallback"})
+        self.assertIn(result["artifacts"]["parent_alert"]["llm_reasoning"]["source"], {"llm", "fallback"})
         self.assertEqual(result["artifacts"]["parent_alert"]["policy"]["scope"], "alert_only")
         self.assertEqual(result["artifacts"]["parent_alert"]["redacted_transaction"]["amount"], "고액")
         self.assertEqual(
@@ -69,8 +71,9 @@ class PersonaOrchestrationTest(unittest.TestCase):
                 self.assertEqual(result["trace"][0]["handoff_to"], "LifeStageRouter")
                 self.assertTrue(result["agent_graph"]["agents"])
                 self.assertTrue(result["execution_plan"])
-                self.assertIn("GemmaPlannerAgent", [item["agent"] for item in result["trace"]])
-                self.assertIn("GemmaRiskReasoningAgent", [item["agent"] for item in result["trace"]])
+                self.assertTrue(result["answer"]["agent_reply"])
+                self.assertIn("LLMPlannerAgent", [item["agent"] for item in result["trace"]])
+                self.assertIn("LLMRiskReasoningAgent", [item["agent"] for item in result["trace"]])
                 self.assertIn("estate_tax", result["artifacts"])
                 self.assertIn("advisor_handoffs", result["artifacts"])
                 self.assertNotIn("확정 세액", result["answer"]["estate_tax_readiness"])
@@ -81,6 +84,74 @@ class PersonaOrchestrationTest(unittest.TestCase):
                 else:
                     self.assertFalse(result["decision_summary"]["urgent_alerts"])
                     self.assertIn("동의 범위 밖", result["answer"]["guardian_alert"])
+
+    def test_planner_priority_agents_drive_execution(self):
+        result = orchestrate("admin_01", query="부모님 계좌 이상거래만 확인해줘")
+
+        execution = result["decision_summary"]["execution"]
+        self.assertEqual(result["query"], "부모님 계좌 이상거래만 확인해줘")
+        # 실행 목록은 planner 산출물과 동일해야 한다 (LLM 불가 시 fallback 전체 실행)
+        if result["artifacts"]["llm_plan"]["source"] == "llm":
+            self.assertEqual(execution["executed_agents"], result["artifacts"]["llm_plan"]["priority_agents"])
+            self.assertEqual(execution["controlled_by"], "LLMPlannerAgent")
+        else:
+            self.assertEqual(len(execution["executed_agents"]), 7)
+            self.assertEqual(execution["controlled_by"], "fallback_full_run")
+        # 제외된 agent는 trace에 기록되고 answer에는 제외 안내가 들어간다
+        skip_traces = [item for item in result["trace"] if item["action"] == "skip_agent_by_llm_plan"]
+        self.assertEqual(len(skip_traces), len(execution["skipped_agents"]))
+        # 가드는 planner가 생략할 수 없다
+        trace_agents = [item["agent"] for item in result["trace"]]
+        self.assertIn("ConsentPrivacyGate", trace_agents)
+        self.assertIn("MemorySecurityGate", trace_agents)
+        self.assertIn("ReflectionAgent", trace_agents)
+
+    def test_responder_composes_final_reply(self):
+        result = orchestrate("admin_01", query="부모님 건강과 보험 공백이 걱정돼")
+
+        self.assertTrue(result["answer"]["agent_reply"])
+        self.assertIn(result["artifacts"]["responder"]["source"], {"llm", "fallback"})
+        self.assertEqual(result["decision_summary"]["llm_brain"]["responder_source"], result["artifacts"]["responder"]["source"])
+        trace_agents = [item["agent"] for item in result["trace"]]
+        self.assertIn("LLMResponderAgent", trace_agents)
+        # responder는 reflection보다 먼저 와야 한다
+        self.assertLess(trace_agents.index("LLMResponderAgent"), trace_agents.index("ReflectionAgent"))
+
+    def test_skipped_agent_answer_is_marked(self):
+        from src.agents.planner import LLM_PLANNER_FALLBACK
+        from src.orchestrator import select_execution_agents
+
+        plan = {**LLM_PLANNER_FALLBACK, "priority_agents": ["ParentSafetyAgent"], "source": "llm"}
+        executed, skipped = select_execution_agents(plan, "부모님 이상거래 확인")
+        self.assertEqual(executed, ["ParentSafetyAgent"])
+        self.assertEqual(len(skipped), 6)
+        self.assertNotIn("ParentSafetyAgent", skipped)
+
+    def test_llm_selected_subset_simulation(self):
+        from unittest import mock
+
+        from src.agents.planner import LLM_PLANNER_FALLBACK
+        from src.core import llm_client
+        from src import orchestrator
+
+        fake_plan = {**LLM_PLANNER_FALLBACK, "priority_agents": ["ParentSafetyAgent", "BankAdvisorHandoffAgent"]}
+
+        def selective(task, context, fallback, **kw):
+            if "Plan this family financial care agent run" in task:
+                return fake_plan, "llm"
+            return fallback, "fallback"
+
+        with mock.patch.object(llm_client, "call_llm_json", side_effect=selective), mock.patch.object(
+            llm_client, "call_llm", side_effect=lambda t, p, fb, **kw: (fb, "fallback")
+        ):
+            result = orchestrator.orchestrate("admin_01", query="부모님 계좌 이상거래만 확인해줘")
+
+        execution = result["decision_summary"]["execution"]
+        self.assertEqual(execution["controlled_by"], "LLMPlannerAgent")
+        self.assertEqual(execution["executed_agents"], ["ParentSafetyAgent", "BankAdvisorHandoffAgent"])
+        self.assertEqual(len(execution["skipped_agents"]), 5)
+        self.assertIn("제외해 실행하지", result["answer"]["family_wm_overview"])
+        self.assertTrue(result["answer"]["agent_reply"])
 
 
 if __name__ == "__main__":

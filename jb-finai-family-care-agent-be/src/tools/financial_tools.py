@@ -1,5 +1,5 @@
 def transaction_by_id(data, tx_id):
-    return next(tx for tx in data["transactions"] if tx["id"] == tx_id)
+    return next((tx for tx in data["transactions"] if tx["id"] == tx_id), None)
 
 
 def transactions_for(data, owner_id):

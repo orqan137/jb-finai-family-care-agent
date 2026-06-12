@@ -3,19 +3,19 @@ import re
 import urllib.error
 import urllib.request
 
-from src.core.config import GEMMA_BASE_URL, GEMMA_MODEL
+from src.core.config import LLM_API_KEY, LLM_BASE_URL, LLM_MODEL
 
 
 _CHAT_CACHE = {}
 
 
 def _chat_completion(system_prompt, user_prompt, temperature=0.2, max_tokens=220, timeout=20):
-    cache_key = (GEMMA_BASE_URL, GEMMA_MODEL, system_prompt, user_prompt, temperature, max_tokens)
+    cache_key = (LLM_BASE_URL, LLM_MODEL, system_prompt, user_prompt, temperature, max_tokens)
     if cache_key in _CHAT_CACHE:
         return _CHAT_CACHE[cache_key]
 
     body = {
-        "model": GEMMA_MODEL,
+        "model": LLM_MODEL,
         "temperature": temperature,
         "max_tokens": max_tokens,
         "messages": [
@@ -23,10 +23,13 @@ def _chat_completion(system_prompt, user_prompt, temperature=0.2, max_tokens=220
             {"role": "user", "content": user_prompt},
         ],
     }
+    headers = {"Content-Type": "application/json"}
+    if LLM_API_KEY:
+        headers["Authorization"] = f"Bearer {LLM_API_KEY}"
     request = urllib.request.Request(
-        f"{GEMMA_BASE_URL}/chat/completions",
+        f"{LLM_BASE_URL}/chat/completions",
         data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -36,7 +39,7 @@ def _chat_completion(system_prompt, user_prompt, temperature=0.2, max_tokens=220
     return content
 
 
-def call_gemma(task, prompt, fallback, temperature=0.2, max_tokens=220):
+def call_llm(task, prompt, fallback, temperature=0.2, max_tokens=220):
     try:
         content = _chat_completion(
             (
@@ -52,10 +55,10 @@ def call_gemma(task, prompt, fallback, temperature=0.2, max_tokens=220):
 
     if not _looks_like_korean_service_message(content):
         return fallback, "fallback"
-    return content, "gemma"
+    return content, "llm"
 
 
-def call_gemma_json(task, context, fallback, temperature=0.1, max_tokens=420):
+def call_llm_json(task, context, fallback, temperature=0.1, max_tokens=420):
     prompt = (
         f"{task}\n\n"
         "Return JSON only. Do not wrap it in markdown.\n\n"
@@ -76,7 +79,7 @@ def call_gemma_json(task, context, fallback, temperature=0.1, max_tokens=420):
         parsed = _parse_json_object(content)
     except (urllib.error.URLError, KeyError, IndexError, json.JSONDecodeError, TimeoutError, ValueError):
         return fallback, "fallback"
-    return _merge_with_fallback(parsed, fallback), "gemma"
+    return _merge_with_fallback(parsed, fallback), "llm"
 
 
 def _parse_json_object(text):

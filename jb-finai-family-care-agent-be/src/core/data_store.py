@@ -1,7 +1,8 @@
+"""데이터 IO — JSON 읽기/쓰기와 데모 데이터 조회만 담당한다 (기억 관리는 src/memory/)."""
 import json
 from pathlib import Path
 
-from src.core.config import DEMO_DATA_PATH, PERSONA_SEED_PATH, RUNTIME_MEMORY_PATH
+from src.core.config import DEMO_DATA_PATH, PERSONA_SEED_PATH
 
 
 def read_json(path):
@@ -26,35 +27,15 @@ def load_persona_seeds(path=PERSONA_SEED_PATH):
     return read_json(path)
 
 
-def load_runtime_memory(path=RUNTIME_MEMORY_PATH):
-    if not Path(path).exists():
-        return {"reflections": []}
-    return read_json(path)
+def member_by_id(data, member_id):
+    member = next((member for member in data["family"] if member["id"] == member_id), None)
+    if member is None:
+        raise ValueError(f"알 수 없는 가족 구성원 ID: {member_id}")
+    return member
 
 
-def save_runtime_memory(runtime_memory, path=RUNTIME_MEMORY_PATH):
-    write_json(path, runtime_memory)
-
-
-def append_reflection(content, trace_ids):
-    runtime_memory = load_runtime_memory()
-    reflection = {
-        "id": f"reflection_{len(runtime_memory['reflections']) + 1:03d}",
-        "type": "reflection",
-        "content": content,
-        "trace_ids": trace_ids,
-    }
-    runtime_memory["reflections"].append(reflection)
-    save_runtime_memory(runtime_memory)
-    return reflection
-
-
-def relevant_memories(data, owner_id, include_private=False):
-    memories = []
-    for item in data.get("memories", []):
-        if item["owner_id"] != owner_id:
-            continue
-        if item["scope"] == "private" and not include_private:
-            continue
-        memories.append(item)
-    return sorted(memories, key=lambda item: item.get("importance", 0), reverse=True)
+def find_event(data, subject_id, event_type):
+    return next(
+        (event for event in data.get("events", []) if event["subject_id"] == subject_id and event["type"] == event_type),
+        None,
+    )

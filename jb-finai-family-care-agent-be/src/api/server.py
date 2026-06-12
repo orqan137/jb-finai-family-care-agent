@@ -56,6 +56,8 @@ HTML = """<!doctype html>
   </header>
   <main>
     <div class="toolbar">
+      <input id="queryInput" type="text" placeholder="질의 입력 (비우면 전체 정기 점검) 예: 부모님 계좌 이상거래만 확인해줘"
+             style="flex:1; min-width:280px; padding:10px 12px; border:1px solid var(--line); border-radius:7px; font-size:14px;">
       <button id="runBtn">Agent 실행</button>
       <button id="jsonBtn" class="secondary">JSON 보기</button>
       <a href="/docs" target="_blank"><button class="secondary">API Docs</button></a>
@@ -92,7 +94,8 @@ HTML = """<!doctype html>
     const jsonPanel = document.getElementById("jsonPanel");
     const jsonEl = document.getElementById("json");
     const cardSpecs = [
-      ["Gemma 판단", "LLM Planner/Reasoner", "llm_brain"],
+      ["Agent 최종 응답", "LLM Responder", "agent_reply"],
+      ["LLM 판단", "LLM Planner/Reasoner", "llm_brain"],
       ["통합 WM 요약", "자산/연금/부동산", "family_wm_overview"],
       ["보호자 알림", "이상거래 탐지", "guardian_alert"],
       ["건강/보험 리스크", "이종 데이터 연계", "health_insurance_risk"],
@@ -100,7 +103,8 @@ HTML = """<!doctype html>
       ["은행원 Handoff", "상담 이력/영업점 연결", "advisor_handoff"],
       ["성인 자녀 프라이버시", "동의 기반 공유", "adult_child_privacy"],
       ["10대 자녀 코칭", "적응형 안내", "teen_coaching"],
-      ["Reflection Memory", "장기기억 갱신", "reflection"]
+      ["Reflection Memory", "장기기억 갱신", "reflection"],
+      ["패턴 학습", "반복 이상거래 플레이북", "pattern_learning"]
     ];
     function render(result) {
       cardsEl.innerHTML = cardSpecs.map(([title, tag, key]) => `
@@ -108,18 +112,25 @@ HTML = """<!doctype html>
       `).join("");
       planEl.innerHTML = result.execution_plan.map(step => `<li>${step}</li>`).join("");
       const alert = result.decision_summary.urgent_alerts[0];
-      decisionEl.textContent = `${alert.subject_id}: ${alert.level} risk, ${alert.reason}, 공유범위 ${alert.privacy_scope}`;
+      const execution = result.decision_summary.execution || {};
+      const executionText = `실행 ${["", ...(execution.executed_agents || [])].join(" ").trim()}` +
+        ((execution.skipped_agents || []).length ? ` · 제외 ${execution.skipped_agents.join(", ")}` : "") +
+        ` (제어: ${execution.controlled_by || "-"})`;
+      decisionEl.textContent = alert
+        ? `${alert.subject_id}: ${alert.level} risk, ${alert.reason}, 공유범위 ${alert.privacy_scope} | ${executionText}`
+        : `긴급 알림 없음 | ${executionText}`;
       traceEl.innerHTML = result.trace.map(row => `
         <div class="trace-row"><div>${row.id}</div><div>${row.phase}</div><div class="agent">${row.agent}</div><div>${row.action}${row.handoff_to ? " -> " + row.handoff_to : ""}</div></div>
       `).join("");
       jsonEl.textContent = JSON.stringify(result, null, 2);
     }
     async function runAgent() {
-      statusEl.textContent = "Gemma/정책 Agent 실행 중...";
+      statusEl.textContent = "LLM/정책 Agent 실행 중...";
+      const query = document.getElementById("queryInput").value.trim();
       const response = await fetch("/agent/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requester_id: "admin_01" })
+        body: JSON.stringify({ requester_id: "admin_01", query: query || null })
       });
       const result = await response.json();
       render(result);

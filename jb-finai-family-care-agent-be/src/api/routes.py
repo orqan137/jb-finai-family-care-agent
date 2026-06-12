@@ -1,14 +1,19 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
-from src.agents.family_wm import orchestrate
+from src.orchestrator import orchestrate
 from src.api.schemas import (
     AgentRunRequest,
     AgentRunResponse,
     HealthResponse,
     PersonaSummaryResponse,
+    PlaybookResponse,
     RuntimeMemoryResponse,
+    SkillsResponse,
 )
-from src.core.data_store import load_persona_seeds, load_runtime_memory
+from src.core.data_store import load_persona_seeds
+from src.memory.playbook import load_playbooks
+from src.memory.skills import load_skills
+from src.memory.store import load_runtime_memory
 
 
 router = APIRouter()
@@ -22,7 +27,13 @@ def health():
 @router.post("/agent/run", response_model=AgentRunResponse, tags=["agent"])
 def run_agent(request: AgentRunRequest | None = None):
     requester_id = request.requester_id if request else "admin_01"
-    return orchestrate(requester_id=requester_id)
+    query = request.query if request else None
+    if query is not None and not query.strip():
+        query = None
+    try:
+        return orchestrate(requester_id=requester_id, query=query)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.post("/api/run", response_model=AgentRunResponse, include_in_schema=False)
@@ -43,3 +54,15 @@ def persona_summary():
 @router.get("/memory/reflections", response_model=RuntimeMemoryResponse, tags=["memory"])
 def memory_reflections():
     return load_runtime_memory()
+
+
+@router.get("/memory/playbooks", response_model=PlaybookResponse, tags=["memory"])
+def memory_playbooks():
+    """학습된 이상거래/공격 패턴 플레이북 (비식별 특징만 저장됨)."""
+    return load_playbooks()
+
+
+@router.get("/memory/skills", response_model=SkillsResponse, tags=["memory"])
+def memory_skills():
+    """Hermes식 SKILL.md로 승격된 검증 절차 목록 (비식별)."""
+    return {"skills": load_skills()}

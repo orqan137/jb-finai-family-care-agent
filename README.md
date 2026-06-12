@@ -28,14 +28,22 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가�
 
 1. **Agent-first**: 모든 주요 기능은 Agent 실행 단위로 분리하고 trace를 남깁니다.
 2. **Privacy-first**: 가족이라도 상세 자산, 거래, 상담 원문은 기본 비공개입니다.
-3. **LLM-as-brain**: Gemma가 실행 우선순위, 위험 해석, 다음 행동을 판단합니다.
+3. **LLM-as-brain**: LLM이 실행할 agent 선택, 위험 해석, 최종 응답, 장기기억 작성을 판단합니다 (현재 Gemma 연결, 교체 가능).
 4. **Tool/Gate 검증**: 계산, 권한 판정, 마스킹은 코드와 tool이 검증하고 제한합니다.
 
 ## 핵심 흐름
 
 ![Agent decision pipeline](docs/assets/agent-pipeline.svg)
 
-요청자 맥락은 Gemma Planner가 먼저 읽습니다. 이후 Memory Gate가 장기기억 노출 범위를 가르고, 금융 tool이 이상거래·보험·은퇴·상속 준비 관찰값을 만든 뒤, Gemma Reasoner가 위험 해석과 다음 행동을 결정합니다. 마지막 응답은 Privacy Gate를 통과한 카드와 JSON trace로 제공됩니다.
+요청자 맥락과 자연어 질의는 LLMPlannerAgent가 먼저 읽습니다. **Planner가 선택한 `priority_agents`가 그대로 실제 실행 목록이 됩니다.** 질의가 특정 주제(예: "부모님 계좌 이상거래만 확인해줘")면 필요한 agent만 실행하고, 나머지는 trace에 `skip_agent_by_llm_plan`으로 기록합니다. 질의가 없는 정기 점검이거나 LLM이 불가한 경우에는 전체 agent를 planner 우선순위 순으로 실행해 데모가 항상 동작합니다.
+
+이후 Memory Gate가 장기기억 노출 범위를 가르고, 금융 tool이 이상거래·보험·은퇴·상속 준비 관찰값을 만든 뒤, LLMRiskReasoningAgent가 위험 해석과 다음 행동을 결정합니다. `ConsentPrivacyGate`, `MemorySecurityGate`, `ReflectionAgent`는 planner가 생략할 수 없는 고정 단계입니다. LLMResponderAgent는 gate를 통과한 결과만 읽고 질의에 대한 최종 응답을 합성합니다.
+
+API는 `POST /agent/run`에 `{"requester_id": "...", "query": "..."}`를 받습니다. `query`가 비어 있으면 전체 정기 점검입니다.
+
+**패턴 학습(케어 플레이북)**: 처리한 이상거래는 `PlaybookDistillAgent`가 비식별 패턴(예: `transfer|new_recipient|sms_link_origin|high_amount|mobile`)으로 `runtime/playbooks.json`에 누적합니다. 같은 수법이 재발하면 위험 점수에 결정적 가중치(+0.05/회, 상한 +0.15)가 붙고, planner에 사전지식으로 주입되어 실행할수록 대응이 좋아집니다. 금액·수취인·메모 원문은 저장하지 않으며 테스트로 강제합니다. 학습된 패턴은 `GET /memory/playbooks`로 확인합니다. 설계 근거: `paper/playbook_memory_design.md` (Voyager skill library, Reflexion, ExpeL, CBR).
+
+**스킬 승격(Hermes 방식)**: 같은 패턴이 3회 이상 검증되면 LLM이 `runtime/knowledge/skills/<패턴>/SKILL.md`(frontmatter + 절차/주의)로 승격하고, ReflectionAgent의 운영 원칙은 `runtime/knowledge/MEMORY.md`에 중복 없이 누적됩니다. 승격된 스킬은 planner 컨텍스트(`known_skills`)로 주입되며 `GET /memory/skills`로 확인합니다.
 
 ## 에이전트
 
@@ -43,11 +51,13 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가�
 | --- | --- | --- | --- |
 | `FamilyOrchestrator` | 이번 요청에서 어떤 Agent를 실행할지 계획 | requester, family profile | execution plan |
 | `LifeStageRouter` | 고령 부모/중년 관리자/자녀별 경로 분기 | life_stage, intervention_style | lifecycle routes |
-| `GemmaPlannerAgent` | 요청자 맥락을 보고 실행 우선순위와 커뮤니케이션 전략 판단 | family, events, memory tags | LLM execution focus |
+| `LLMPlannerAgent` | 질의·요청자 맥락을 보고 실행할 agent와 우선순위 선택 | query, family, events, memory tags | LLM execution focus |
 | `MemorySecurityGate` | 장기 메모리를 분석용과 응답 노출용으로 분리 | memories, consents | memory disclosure report |
 | `FamilyWMInsightAgent` | 가족 전체 WM 리스크 요약 | assets, pension, debt | family WM overview |
 | `ParentSafetyAgent` | 고령 부모 이상거래 탐지 | transactions, fraud tool | guardian alert |
-| `GemmaRiskReasoningAgent` | tool 관찰값을 읽고 위험도, 알림 대상, 다음 행동 판단 | fraud score, policy, redacted tx | LLM risk reasoning |
+| `LLMRiskReasoningAgent` | tool 관찰값을 읽고 위험도, 알림 대상, 다음 행동 판단 | fraud score, policy, redacted tx | LLM risk reasoning |
+| `LLMResponderAgent` | gate 통과 결과만 읽고 질의에 대한 최종 응답 합성 | query, gated answers | agent_reply |
+| `PlaybookDistillAgent` | 반복 이상거래/공격 패턴을 비식별 특징으로 누적 학습 | tx features, risk reasons | fraud pattern playbook |
 | `HealthInsuranceRiskAgent` | 건강/보험 공백을 재무 리스크로 연결 | health, insurance | risk summary |
 | `ManagerWMImpactAgent` | 부모 부양이 은퇴 준비에 미치는 영향 판단 | medical spend, retirement tool | saving impact band |
 | `EstateTaxReadinessAgent` | 상속/증여 준비 리스크 점검 | estate data, documents | consultation checklist |
@@ -121,25 +131,36 @@ cd jb-finai-family-care-agent-be
 python -m src.app.main --no-save
 ```
 
-현재 데모는 기본으로 임시 Gemma/vLLM 호환 endpoint를 사용합니다.
+## LLM 연결 (모델 중립)
+
+LLM 설정은 `.env`의 `LLM_*` 값으로만 제어합니다. OpenAI 호환 chat/completions 서버면 무엇이든 교체 가능합니다 (DeepSeek, Qwen, GPT 등). 과거 `GEMMA_*` 변수도 fallback으로 계속 인식됩니다.
 
 ```text
-GEMMA_BASE_URL=http://113.198.66.78:13127/v1
-GEMMA_MODEL=google/gemma-4-E2B-it
+LLM_BASE_URL=http://113.198.66.78:13127/v1   # 대회 Gemma 서버 (교체 가능)
+LLM_MODEL=google/gemma-4-E2B-it
+LLM_API_KEY=                                  # 키가 필요한 서버만 입력
 ```
 
-Gemma는 `GemmaPlannerAgent`와 `GemmaRiskReasoningAgent`에서 판단을 수행합니다. 네트워크나 모델 오류가 있어도 fallback 판단으로 trace 구조는 유지됩니다.
+LLM은 `LLMPlannerAgent`(실행할 agent 선택), `LLMRiskReasoningAgent`(위험 해석), `LLMResponderAgent`(질의에 대한 최종 응답 합성), `ReflectionAgent`(장기기억 작성)에서 판단을 수행합니다. 네트워크나 모델 오류가 있어도 fallback 판단으로 trace 구조와 데모는 유지됩니다.
+
+LLM 경로 검증:
+
+```powershell
+cd jb-finai-family-care-agent-be
+python scripts_check_llm_path.py
+```
 
 ## Agent 판단 파이프라인
 
 ```mermaid
 sequenceDiagram
     participant User as 요청자
-    participant Planner as GemmaPlannerAgent
+    participant Planner as LLMPlannerAgent
     participant Memory as MemorySecurityGate
     participant Tools as Financial Tools
-    participant Reasoner as GemmaRiskReasoningAgent
+    participant Reasoner as LLMRiskReasoningAgent
     participant Gate as ConsentPrivacyGate
+    participant Responder as LLMResponderAgent
     participant Output as Response
 
     User->>Planner: 가족 구성원과 이벤트 맥락
@@ -147,7 +168,8 @@ sequenceDiagram
     Memory->>Tools: 노출 가능한 기억과 분석용 기억 분리
     Tools->>Reasoner: 이상거래 점수, 보험/은퇴/상속 관찰값
     Reasoner->>Gate: 위험 해석과 다음 행동
-    Gate->>Output: 동의 범위 내 마스킹 응답과 trace
+    Gate->>Responder: 동의 범위 내 마스킹 결과
+    Responder->>Output: 최종 응답, trace, reflection
 ```
 
 ## API
@@ -157,13 +179,16 @@ GET  /health
 POST /agent/run
 GET  /persona/summary
 GET  /memory/reflections
+GET  /memory/playbooks
+GET  /memory/skills
 ```
 
 요청 예시:
 
 ```json
 {
-  "requester_id": "admin_01"
+  "requester_id": "admin_01",
+  "query": "부모님 계좌 이상거래만 확인해줘"
 }
 ```
 
@@ -173,7 +198,9 @@ GET  /memory/reflections
 
 ```powershell
 cd jb-finai-family-care-agent-be
-python -m unittest tests.test_persona_orchestration
+python -m unittest discover -s tests -v
+python scripts_check_llm_path.py
+python scripts_run_scenarios.py --mock-llm
 ```
 
 테스트하는 것:
@@ -182,7 +209,17 @@ python -m unittest tests.test_persona_orchestration
 - 고령 부모 본인은 자기 의심거래 상세를 볼 수 있습니다.
 - 성인 자녀의 소비내역과 상담 이력은 부모에게 비공개입니다.
 - 미성년 자녀는 본인 용돈 코칭을 받고, 보호자는 요약만 봅니다.
-- 모든 페르소나 실행에서 `agent_graph`, `execution_plan`, `trace`가 유지됩니다.
+- 자연어 질의가 있을 때 LLM planner가 실행 agent를 선택하고, 제외 agent를 trace에 남깁니다.
+- 반복 이상거래 패턴은 비식별 playbook으로 누적되고, 3회 이상 검증되면 `SKILL.md`로 승격됩니다.
+
+실 LLM 시연 보고서는 다음 명령으로 생성합니다.
+
+```powershell
+cd jb-finai-family-care-agent-be
+python scripts_demo_live.py
+```
+
+결과는 `runtime/demo_live_report.md`에 생성됩니다. 시나리오별 기대 결과는 [docs/DEMO_SCENARIOS.md](docs/DEMO_SCENARIOS.md)에 정리되어 있습니다.
 
 ## 데이터
 
@@ -200,11 +237,26 @@ python -m unittest tests.test_persona_orchestration
 ```text
 jb-finai-family-care-agent-be/
   src/
-    app/       # CLI/FastAPI 실행 진입점
-    api/       # routes, schemas, demo server
-    agents/    # agent orchestration
-    core/      # config, policy, LLM client, data store, trace
-    tools/     # 금융 계산/분석 도구
+    orchestrator.py   # 실행 루프: planner 선택 → agent 실행 → gate → respond → reflect
+    agents/           # LLM 판단 agent (agent 1개 = 파일 1개)
+      registry.py     #   planner가 선택 가능한 도메인 agent 목록 (추가 = 항목 1개)
+      planner.py      #   [LLM] 실행할 agent·우선순위 선택
+      risk_reasoner.py#   [LLM] 이상거래 위험 해석
+      responder.py    #   [LLM] gate 통과 결과로 최종 응답 합성
+      reflection.py   #   [LLM] 장기기억 기록
+      domain/         # 업무 도메인 agent 7개
+        parent_safety.py / family_insight.py / health_insurance.py
+        manager_impact.py / estate_readiness.py / advisor_handoff.py / child_coach.py
+    memory/           # 기억 관리 (CrewAI memory / Hermes plugins-memory 관례)
+      store.py        #   에피소드 기억(reflection 저장·캡) + 개인 장기기억 회수
+      playbook.py     #   절차 기억: 반복 이상거래 패턴 학습
+      skills.py       #   Hermes식 SKILL.md/MEMORY.md — 3회+ 검증 패턴을 스킬로 승격
+    gates/            # planner가 생략할 수 없는 고정 gate
+      consent_gate.py / memory_gate.py
+    tools/            # 순수 계산 함수 (fraud_score 등) — LLM 없음
+    core/             # config, LLM client, policy, data store(IO), trace
+    api/              # routes, schemas, demo server
+    app/              # CLI/FastAPI 실행 진입점
   data/
     demo_data.json
     personas/
@@ -228,12 +280,14 @@ docs/          # 이미지 중심 소개 페이지와 서비스 다이어그램
 
 - FastAPI 백엔드 구현 완료
 - React 프론트엔드 폴더 구성 완료
-- 로컬 Gemma/vLLM 호환 endpoint 연동
-- Gemma Planner/Reasoner Agent 구현
+- OpenAI 호환 LLM endpoint 연동 (현재 Gemma, 교체 가능)
+- LLM Planner/Reasoner/Responder Agent 구현
 - Agent orchestration trace 구현
 - MemorySecurityGate와 ConsentPrivacyGate 구현
 - BankAdvisorHandoffAgent 구현
-- 페르소나별 unittest 추가
+- PlaybookDistillAgent, SKILL.md 승격, MEMORY.md 누적 구현
+- 페르소나/플레이북/스킬 unittest 추가
+- 실 LLM 경로 검증 스크립트와 시연 시나리오 자동 실행 스크립트 추가
 
 ## 한계
 
