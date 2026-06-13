@@ -1,56 +1,65 @@
 <svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
   <title id="title">JB Family Fin Care Agent overview</title>
-  <desc id="desc">Family financial care agent connects family risks, privacy gates, Gemma reasoning, and bank advisor handoff.</desc>
-  <rect width="1200" height="630" rx="0" fill="#F3F7FA"/>
-  <rect x="46" y="44" width="1108" height="542" rx="28" fill="#102D49"/>
-  <text x="92" y="118" fill="#EAF4FF" font-family="Segoe UI, Malgun Gothic, Arial" font-size="42" font-weight="800">JB Family Fin Care Agent</text>
-  <text x="94" y="158" fill="#BFD5E9" font-family="Segoe UI, Malgun Gothic, Arial" font-size="18">가족 금융 리스크를 함께 돌보되, 민감정보는 동의 범위 안에서만 연결합니다.</text>
+  <desc id="desc">Family financial care agent connects personas, LLM orchestration, privacy gates, memory, and bank handoff.</desc>
+  <rect width="1200" height="630" fill="#F5F7FA"/>
+  <rect x="42" y="38" width="1116" height="554" rx="26" fill="#102D49"/>
 
-  <g transform="translate(92 215)">
-    <rect width="260" height="240" rx="22" fill="#E8F4FD"/>
-    <text x="28" y="48" fill="#123047" font-family="Segoe UI, Malgun Gothic, Arial" font-size="24" font-weight="800">Family Context</text>
-    <g font-family="Segoe UI, Malgun Gothic, Arial" font-size="17" fill="#263B51">
-      <circle cx="42" cy="88" r="12" fill="#2D7DB3"/>
-      <text x="68" y="94">40대 가족 관리자</text>
-      <circle cx="42" cy="126" r="12" fill="#2A8F73"/>
-      <text x="68" y="132">고령 부모</text>
-      <circle cx="42" cy="164" r="12" fill="#C88722"/>
-      <text x="68" y="170">20대 성인 자녀</text>
-      <circle cx="42" cy="202" r="12" fill="#A75A5A"/>
-      <text x="68" y="208">10대 미성년 자녀</text>
+  <text x="84" y="104" fill="#EAF4FF" font-family="Segoe UI, Malgun Gothic, Arial" font-size="42" font-weight="900">우리 가족 안심금융 Agent</text>
+  <text x="86" y="142" fill="#BFD5E9" font-family="Segoe UI, Malgun Gothic, Arial" font-size="18">가족 금융 리스크는 함께 돌보고, 상세 자산·거래·상담 원문은 동의 범위 안에서만 공유합니다.</text>
+
+  <g transform="translate(84 198)">
+    <rect width="246" height="260" rx="18" fill="#E8F4FD"/>
+    <text x="24" y="42" fill="#123047" font-family="Segoe UI, Malgun Gothic, Arial" font-size="22" font-weight="900">4 Personas</text>
+    <g font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" fill="#263B51">
+      <circle cx="36" cy="82" r="10" fill="#2D7DB3"/>
+      <text x="58" y="88">40대 가족 관리자</text>
+      <text x="58" y="112" fill="#5A6C7E" font-size="13">부양·은퇴·자녀교육</text>
+      <circle cx="36" cy="148" r="10" fill="#2A8F73"/>
+      <text x="58" y="154">고령 부모</text>
+      <text x="58" y="178" fill="#5A6C7E" font-size="13">이상거래·의료비</text>
+      <circle cx="36" cy="214" r="10" fill="#C88722"/>
+      <text x="58" y="220">성인/미성년 자녀</text>
+      <text x="58" y="244" fill="#5A6C7E" font-size="13">소비 프라이버시·용돈 코칭</text>
     </g>
   </g>
 
-  <g transform="translate(438 192)">
-    <rect width="324" height="286" rx="28" fill="#FFFFFF"/>
-    <text x="34" y="56" fill="#123047" font-family="Segoe UI, Malgun Gothic, Arial" font-size="27" font-weight="900">Gemma Agent Brain</text>
-    <text x="34" y="92" fill="#647386" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16">Planner + Risk Reasoner</text>
-    <rect x="34" y="128" width="256" height="44" rx="12" fill="#DDF2EA"/>
-    <text x="56" y="156" fill="#174C3D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="17" font-weight="700">실행 우선순위 판단</text>
-    <rect x="34" y="186" width="256" height="44" rx="12" fill="#E9F3FF"/>
-    <text x="56" y="214" fill="#1A527B" font-family="Segoe UI, Malgun Gothic, Arial" font-size="17" font-weight="700">위험 해석과 다음 행동</text>
-    <rect x="34" y="244" width="256" height="44" rx="12" fill="#FFF0CF"/>
-    <text x="56" y="272" fill="#80510D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="17" font-weight="700">상담/알림 전략 결정</text>
+  <g transform="translate(394 170)">
+    <rect width="344" height="316" rx="24" fill="#FFFFFF"/>
+    <text x="34" y="50" fill="#123047" font-family="Segoe UI, Malgun Gothic, Arial" font-size="26" font-weight="900">LLM Agent Brain</text>
+    <text x="34" y="78" fill="#68778A" font-family="Segoe UI, Malgun Gothic, Arial" font-size="15">Planner · Reasoner · Responder · Reflection</text>
+
+    <rect x="34" y="112" width="276" height="42" rx="10" fill="#E3F2FD"/>
+    <text x="54" y="139" fill="#1A527B" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" font-weight="800">질의별 실행 Agent 선택</text>
+
+    <rect x="34" y="168" width="276" height="42" rx="10" fill="#DDF2EA"/>
+    <text x="54" y="195" fill="#174C3D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" font-weight="800">Tool 관찰값 위험 해석</text>
+
+    <rect x="34" y="224" width="276" height="42" rx="10" fill="#FFF0CF"/>
+    <text x="54" y="251" fill="#80510D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" font-weight="800">Gate 통과 결과로 최종 응답</text>
+
+    <rect x="34" y="280" width="276" height="42" rx="10" fill="#F1E8FF"/>
+    <text x="54" y="307" fill="#5B3A7B" font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" font-weight="800">Reflection Memory 작성</text>
   </g>
 
-  <g transform="translate(848 215)">
-    <rect width="260" height="240" rx="22" fill="#FFF4D9"/>
-    <text x="28" y="48" fill="#54390D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="24" font-weight="800">Protected Actions</text>
-    <g font-family="Segoe UI, Malgun Gothic, Arial" font-size="17" fill="#4A3A20">
-      <text x="28" y="94">이상거래 알림</text>
-      <text x="28" y="132">건강·보험 리스크</text>
-      <text x="28" y="170">상속·증여 준비 점검</text>
-      <text x="28" y="208">전담 은행원 Handoff</text>
+  <g transform="translate(806 198)">
+    <rect width="270" height="260" rx="18" fill="#FFF4D9"/>
+    <text x="24" y="42" fill="#54390D" font-family="Segoe UI, Malgun Gothic, Arial" font-size="22" font-weight="900">Protected Actions</text>
+    <g font-family="Segoe UI, Malgun Gothic, Arial" font-size="16" fill="#4A3A20">
+      <text x="24" y="88">이상거래 알림</text>
+      <text x="24" y="124">건강·보험 리스크</text>
+      <text x="24" y="160">상속·증여 준비 점검</text>
+      <text x="24" y="196">전담 은행원 Handoff</text>
+      <text x="24" y="232">10대 용돈 코칭</text>
     </g>
   </g>
 
-  <path d="M362 335H424" stroke="#8EB2D1" stroke-width="5" stroke-linecap="round"/>
-  <path d="M424 335L407 323V347L424 335Z" fill="#8EB2D1"/>
-  <path d="M772 335H834" stroke="#8EB2D1" stroke-width="5" stroke-linecap="round"/>
-  <path d="M834 335L817 323V347L834 335Z" fill="#8EB2D1"/>
+  <path d="M342 328H382" stroke="#9EC7E8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M382 328L367 318V338L382 328Z" fill="#9EC7E8"/>
+  <path d="M748 328H794" stroke="#9EC7E8" stroke-width="5" stroke-linecap="round"/>
+  <path d="M794 328L779 318V338L794 328Z" fill="#9EC7E8"/>
 
-  <g transform="translate(244 505)">
-    <rect width="712" height="52" rx="16" fill="#173D5F"/>
-    <text x="28" y="34" fill="#E8F4FD" font-family="Segoe UI, Malgun Gothic, Arial" font-size="18" font-weight="700">Tool이 계산하고, Gate가 마스킹하며, Trace가 모든 판단 흐름을 남깁니다.</text>
+  <g transform="translate(118 505)">
+    <rect width="964" height="54" rx="14" fill="#173D5F"/>
+    <text x="28" y="35" fill="#E8F4FD" font-family="Segoe UI, Malgun Gothic, Arial" font-size="18" font-weight="800">10개 페르소나 시나리오로 검증: planner 실행제어 · privacy gate · playbook/SKILL 장기기억</text>
   </g>
 </svg>

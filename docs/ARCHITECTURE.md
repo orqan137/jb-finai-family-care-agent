@@ -68,7 +68,9 @@ src/
 ## 4. 검증 상태
 
 - 단위테스트 20개 (페르소나 9 + 플레이북 6 + 스킬 5) — 통과
-- 페르소나 시나리오 자동 체크 45개 (fallback·LLM 경로) — 통과
+- 페르소나 시나리오 자동 체크 34개 × 2경로(mock·real Gemma) — 통과
 - API 전수: `/agent/run` 200, 불량 요청 400, `/memory/{playbooks,skills,reflections}` 200
-- 실 LLM(Gemma) 시연 검증: `python scripts_demo_live.py` → `runtime/demo_live_report.md` 자동 생성
+- 실 LLM(Gemma) 시연 검증: `python scripts_check_llm_path.py` → LLM planner 제어 PASS
+- 시나리오별 JSON trace: `python scripts_run_scenarios.py --mock-llm` → `runtime/scenario_runs/latest/index.json`
+- 실제 Gemma JSON trace: `python scripts_run_scenarios.py --json-dir runtime/scenario_runs/real-latest` → `runtime/scenario_runs/real-latest/index.json`
 - 시나리오별 기대 결과 표: `docs/DEMO_SCENARIOS.md`

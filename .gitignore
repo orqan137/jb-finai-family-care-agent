@@ -16,6 +16,7 @@ dist/
 
 jb-finai-family-care-agent-be/runtime/*.json
 jb-finai-family-care-agent-be/runtime/knowledge/
+jb-finai-family-care-agent-be/runtime/scenario_runs/
 !jb-finai-family-care-agent-be/runtime/.gitkeep
 
 data/huggingface/

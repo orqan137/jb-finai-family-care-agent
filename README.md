@@ -1,12 +1,22 @@
 ﻿# JB Fin:AI Family Care Agent
 
-JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가족 금융 케어 서비스로 구현한 Agent입니다.
+Team: `orqan137`
 
-이 프로젝트는 개인 자산관리 AI를 가족 단위로 확장합니다. 다만 가족이라고 해서 모든 자산과 거래를 공유하지 않습니다. Agent는 고령 부모, 40대 관리자, 20대 자녀, 10대 자녀의 상황을 따로 판단하고, 필요한 위험 신호만 동의 범위 안에서 연결합니다.
+![Family Care Agent service screen](docs/assets/service-launch-hero.png)
 
-한 줄로 말하면:
+JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가족 금융 케어로 확장한 Agent MVP입니다.
+
+`우리 가족 안심금융 Agent`는 한 사람의 자산관리에서 멈추지 않습니다. 고령 부모의 금융사기와 의료비, 40대 관리자의 은퇴·부양 부담, 성인 자녀의 소비 프라이버시, 10대 자녀의 금융교육을 하나의 가족 WM 흐름으로 연결합니다. 다만 가족이라도 모든 정보를 공유하지 않습니다. Agent는 필요한 위험 신호만 동의 범위 안에서 전달하고, 상세 자산·거래·상담 원문은 개인의 것으로 남깁니다.
 
 > 가족 금융 리스크를 함께 돌보되, 민감정보는 끝까지 개인의 것으로 남기는 Family LifeLong WM Agent.
+
+## 한눈에 보는 MVP
+
+- **LLM이 두뇌 역할을 합니다.** `LLMPlannerAgent`가 요청자, 질의, 가족 이벤트, 장기기억을 읽고 실행할 agent를 선택합니다.
+- **도메인 agent가 실제 업무를 나눠 맡습니다.** 자산/연금/부동산, 이상거래, 건강/보험, 부양·은퇴, 상속/증여, 상담 연결, 자녀 코칭을 7개 agent로 분리했습니다.
+- **가족 프라이버시는 gate가 지킵니다.** 성인 자녀 소비내역, 상담 이력, 부모 거래 상세는 요청자와 동의 scope에 따라 마스킹되거나 차단됩니다.
+- **장기기억은 비식별 절차로만 남깁니다.** 반복 이상거래 패턴은 playbook으로 누적되고, 3회 이상 검증되면 `SKILL.md`로 승격됩니다.
+- **시연 증거가 JSON으로 남습니다.** 10개 페르소나 시나리오가 실행 agent, skip agent, privacy block, final response를 trace로 기록합니다.
 
 ![JB Family Fin Care Agent overview](docs/assets/family-care-overview.svg)
 
@@ -66,16 +76,17 @@ API는 `POST /agent/run`에 `{"requester_id": "...", "query": "..."}`를 받습�
 | `ConsentPrivacyGate` | 가족 간 정보 공개 범위 판정 | consent policy | redacted output |
 | `ReflectionAgent` | 다음 상담에 쓸 기억 저장 | trace | reflection memory |
 
-## 대회 요구 기능 매핑
+## 대회 요구사항 충족
 
-| 대회 예시 기능 | 구현 |
-| --- | --- |
-| 자산, 연금, 부동산 통합 분석 | `FamilyWMInsightAgent` |
-| 개인별 재무 상황에 맞는 인사이트 | `LifeStageRouter`, `ManagerWMImpactAgent`, `ChildFinanceCoachAgent` |
-| 이상거래 탐지 및 가족/보호자 알림 | `ParentSafetyAgent`, `ConsentPrivacyGate` |
-| 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` |
-| 사용자 특성별 대화/안내 방식 조정 | 생애주기별 `intervention_style` |
-| Agent 서비스 구현 | `agent_graph`, `execution_plan`, `trace`, `artifacts` |
+| 대회 요구/예시 기능 | 구현 | 시연 포인트 |
+| --- | --- | --- |
+| AI가 상황과 데이터를 이해하고 판단·행동하는 Agent형 서비스 | `LLMPlannerAgent`, `FamilyOrchestrator`, `trace` | 자연어 질의별 실행 agent가 달라짐 |
+| 자산, 연금, 부동산 통합 분석 | `FamilyWMInsightAgent` | 가족 전체 WM 요약 |
+| 개인별 재무 상황에 맞는 인사이트 | `LifeStageRouter`, `ManagerWMImpactAgent`, `ChildFinanceCoachAgent` | 관리자·부모·성인 자녀·미성년 자녀별 응답 분기 |
+| 이상거래 탐지 및 가족/보호자 알림 | `ParentSafetyAgent`, `LLMRiskReasoningAgent`, `ConsentPrivacyGate` | 보호자에게는 `고액`으로 마스킹, 본인에게는 상세 공개 |
+| 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` | 의료비 증가와 보험 보장 공백을 재무 리스크로 요약 |
+| 사용자 특성별 대화/안내 방식 조정 | persona별 `intervention_style`, `LLMResponderAgent` | 고령 부모는 짧고 쉬운 안내, 10대는 미션형 코칭 |
+| 장기기억 기반 개선 | `PlaybookDistillAgent`, `ReflectionAgent`, `SKILL.md` | 반복 패턴이 playbook으로 강화되고 planner에 재주입 |
 
 추가 차별점으로 전담 은행원 handoff, 상담 이력 보호, 장기 메모리 보안, 상속/증여 준비 triage를 넣었습니다.
 
@@ -201,6 +212,7 @@ cd jb-finai-family-care-agent-be
 python -m unittest discover -s tests -v
 python scripts_check_llm_path.py
 python scripts_run_scenarios.py --mock-llm
+python scripts_run_scenarios.py --json-dir runtime/scenario_runs/real-latest
 ```
 
 테스트하는 것:
@@ -212,14 +224,21 @@ python scripts_run_scenarios.py --mock-llm
 - 자연어 질의가 있을 때 LLM planner가 실행 agent를 선택하고, 제외 agent를 trace에 남깁니다.
 - 반복 이상거래 패턴은 비식별 playbook으로 누적되고, 3회 이상 검증되면 `SKILL.md`로 승격됩니다.
 
-실 LLM 시연 보고서는 다음 명령으로 생성합니다.
+시나리오 실행 결과는 JSON trace로 저장됩니다. 시연영상에서는 이 파일을 열어 `executed_agents`, `skipped_agents`, `privacy_blocks`, `agent_reply`, `steps`를 보여주면 됩니다.
 
-```powershell
-cd jb-finai-family-care-agent-be
-python scripts_demo_live.py
-```
+- `runtime/scenario_runs/latest/index.json`: mock LLM 재현용 요약
+- `runtime/scenario_runs/latest/S*.json`: mock LLM 시나리오별 trace
+- `runtime/scenario_runs/real-latest/index.json`: 실제 Gemma 경로 요약
+- `runtime/scenario_runs/real-latest/S*.json`: 실제 Gemma 시나리오별 trace
 
-결과는 `runtime/demo_live_report.md`에 생성됩니다. 시나리오별 기대 결과는 [docs/DEMO_SCENARIOS.md](docs/DEMO_SCENARIOS.md)에 정리되어 있습니다.
+최신 확인 결과:
+
+| 경로 | 결과 |
+| --- | --- |
+| mock LLM | 10 scenarios, PASS 34 / FAIL 0 |
+| real Gemma LLM | 10 scenarios, PASS 34 / FAIL 0 |
+
+대회 요구사항 충족 여부는 [docs/COMPETITION_REQUIREMENTS_CHECK.md](docs/COMPETITION_REQUIREMENTS_CHECK.md)에, 시나리오별 기대 결과는 [docs/DEMO_SCENARIOS.md](docs/DEMO_SCENARIOS.md)에 정리되어 있습니다.
 
 ## 데이터
 
