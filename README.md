@@ -18,7 +18,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가�
 - **장기기억은 비식별 절차로만 남깁니다.** 반복 이상거래 패턴은 playbook으로 누적되고, 3회 이상 검증되면 `SKILL.md`로 승격됩니다.
 - **시연 증거가 JSON으로 남습니다.** 10개 페르소나 시나리오가 실행 agent, skip agent, privacy block, final response를 trace로 기록합니다.
 
-![JB Family Fin Care Agent overview](docs/assets/family-care-overview.svg)
+![JB Family Fin Care Agent overview](docs/assets/family-care-overview.png)
 
 이미지 중심 소개 페이지: [docs/intro.html](docs/intro.html)
 
@@ -43,7 +43,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1, **LifeLong WM AI Agent**를 가�
 
 ## 핵심 흐름
 
-![Agent decision pipeline](docs/assets/agent-pipeline.svg)
+![Agent decision pipeline](docs/assets/agent-pipeline.png)
 
 요청자 맥락과 자연어 질의는 LLMPlannerAgent가 먼저 읽습니다. **Planner가 선택한 `priority_agents`가 그대로 실제 실행 목록이 됩니다.** 질의가 특정 주제(예: "부모님 계좌 이상거래만 확인해줘")면 필요한 agent만 실행하고, 나머지는 trace에 `skip_agent_by_llm_plan`으로 기록합니다. 질의가 없는 정기 점검이거나 LLM이 불가한 경우에는 전체 agent를 planner 우선순위 순으로 실행해 데모가 항상 동작합니다.
 
