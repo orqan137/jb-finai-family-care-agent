@@ -13,6 +13,7 @@ from src.agents.domain.family_insight import family_wm_agent
 from src.agents.domain.health_insurance import health_insurance_agent
 from src.agents.domain.manager_impact import manager_wm_agent
 from src.agents.domain.parent_safety import parent_safety_agent
+from src.agents.domain.young_adult_lifecycle import young_adult_lifecycle_agent
 
 
 SKIPPED_ANSWER = "LLMPlannerAgent가 이번 질의의 우선순위에서 제외해 실행하지 않았습니다."
@@ -53,6 +54,12 @@ AGENT_REGISTRY = {
         "answer_key": "advisor_handoff",
         "answer_field": "summary",
         "run": lambda data, trace, requester_id: bank_advisor_handoff_agent(data, trace, requester_id),
+    },
+    "YoungAdultLifecycleAgent": {
+        "result_key": "young_adult_lifecycle",
+        "answer_key": "young_adult_lifecycle",
+        "answer_field": "summary",
+        "run": lambda data, trace, requester_id: young_adult_lifecycle_agent(data, trace, requester_id, "child_20"),
     },
     "ChildFinanceCoachAgent": {
         "result_key": "child_coach",

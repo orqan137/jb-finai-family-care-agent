@@ -71,6 +71,11 @@ AGENT_GRAPH = {
             "inputs": ["bank_advisors", "advisor_assignments", "consultations", "consents"],
         },
         {
+            "name": "YoungAdultLifecycleAgent",
+            "role": "20대 성인 자녀의 월세·공과금·아르바이트·군적금·전역 목돈을 생애전환 관점으로 점검",
+            "inputs": ["transactions", "assets", "consents"],
+        },
+        {
             "name": "ChildFinanceCoachAgent",
             "role": "미성년 자녀에게 용돈 기반 금융교육 메시지를 제공",
             "inputs": ["transactions", "events", "consents"],
@@ -81,8 +86,8 @@ AGENT_GRAPH = {
             "inputs": ["query", "gated_answers", "llm_plan", "requester"],
         },
         {
-            "name": "PlaybookDistillAgent",
-            "role": "반복 이상거래/공격 패턴을 비식별 특징으로 누적 학습해 다음 탐지의 가중치와 planner 사전지식으로 재사용",
+            "name": "PlaybookMemoryDistillation",
+            "role": "반복 이상거래/공격 패턴을 비식별 특징으로 누적 학습하는 장기기억 단계. 다음 탐지의 가중치와 planner 사전지식으로 재사용",
             "inputs": ["transaction_features", "risk_reasons", "next_action"],
         },
         {
@@ -98,7 +103,7 @@ EXECUTION_PLAN = [
     "가족 구성원과 생애주기별 데이터 요구를 라우팅한다.",
     "LLMPlannerAgent가 요청자 맥락·질의·이벤트를 읽고 이번에 실행할 agent와 우선순위를 결정한다.",
     "Orchestrator는 planner가 선택한 agent만 선택 순서대로 실행하고, 제외된 agent는 trace에 기록한다.",
-    "민감정보는 ConsentPrivacyGate에서 먼저 접근 범위를 판정한다.",
+    "민감정보는 core/policy.py와 ConsentPrivacyGate가 접근 범위와 마스킹 수준을 판정한다.",
     "장기 메모리는 분석에는 활용하되, 응답에는 동의 범위 안에서만 노출한다.",
     "자산/연금/부동산 통합 요약을 생성한다.",
     "고령 부모의 이상거래 위험을 tool로 계산하고 LLMRiskReasoningAgent가 다음 행동을 판단한다.",
@@ -106,6 +111,7 @@ EXECUTION_PLAN = [
     "관리자 은퇴 준비에 미치는 영향을 요약한다.",
     "상속/증여는 확정 세액 계산이 아니라 준비 리스크와 전문가 연결 필요성을 점검한다.",
     "전담 은행원과 최근 상담 이력을 확인하고 필요한 상담 채널로 handoff한다.",
+    "20대 성인 자녀의 자취 고정비, 아르바이트 수입, 군적금, 전역 목돈을 생애전환 리스크로 점검한다.",
     "성인 자녀 상세 소비내역은 차단하고 동의 요청으로 전환한다.",
     "10대 자녀에게 용돈 코칭 메시지를 제공한다.",
     "LLMResponderAgent가 gate 통과 결과로 최종 응답을 합성한다.",
@@ -114,13 +120,61 @@ EXECUTION_PLAN = [
 ]
 
 
+ADVISOR_QUERY_KEYWORDS = ("상담", "은행원", "예약", "전담", "상담사", "handoff")
+YOUNG_ADULT_QUERY_KEYWORDS = ("20대", "청년", "자취", "월세", "공과금", "군적금", "장병", "전역", "아르바이트")
+
+
+def query_focus_agents(query):
+    if not query:
+        return []
+    focused = []
+    if any(keyword in query for keyword in ("이상거래", "이상한 이체", "의심 이체", "계좌")):
+        focused.append("ParentSafetyAgent")
+        focused.append("BankAdvisorHandoffAgent")
+    if any(keyword in query for keyword in ("건강", "보험", "의료비")):
+        focused.append("HealthInsuranceRiskAgent")
+        focused.append("BankAdvisorHandoffAgent")
+    if any(keyword in query for keyword in ("의료비", "은퇴", "부양비")):
+        focused.append("ManagerWMImpactAgent")
+        focused.append("BankAdvisorHandoffAgent")
+    if any(keyword in query for keyword in ("상속", "증여")):
+        focused.append("EstateTaxReadinessAgent")
+        focused.append("BankAdvisorHandoffAgent")
+    if requires_young_adult_lifecycle(query) or "소비내역" in query:
+        focused.append("YoungAdultLifecycleAgent")
+    if "용돈" in query:
+        focused.append("ChildFinanceCoachAgent")
+    if requires_advisor_handoff(query):
+        focused.append("BankAdvisorHandoffAgent")
+    return [name for index, name in enumerate(focused) if name in RUNNABLE_AGENTS and name not in focused[:index]]
+
+
+def requires_advisor_handoff(query):
+    return bool(query and any(keyword in query for keyword in ADVISOR_QUERY_KEYWORDS))
+
+
+def requires_young_adult_lifecycle(query):
+    return bool(query and any(keyword in query for keyword in YOUNG_ADULT_QUERY_KEYWORDS))
+
+
 def select_execution_agents(llm_plan, query):
     """planner의 priority_agents가 실제 실행 목록이 된다.
 
     - 질의가 있고 planner가 LLM 판단이면: 선택된 agent만, 선택 순서대로 실행
     - 질의가 없거나(정기 점검) planner가 fallback이면: 전체 실행하되 planner 우선순위 먼저
     """
-    requested = llm_plan["priority_agents"]
+    requested = list(llm_plan["priority_agents"])
+    focus_agents = query_focus_agents(query)
+    if query and llm_plan["source"] == "llm" and focus_agents:
+        requested = [name for name in requested if name in focus_agents]
+        requested.extend(name for name in focus_agents if name not in requested)
+        llm_plan["priority_agents"] = requested
+    if requires_advisor_handoff(query) and "BankAdvisorHandoffAgent" not in requested:
+        requested.append("BankAdvisorHandoffAgent")
+        llm_plan["priority_agents"] = requested
+    if requires_young_adult_lifecycle(query) and "YoungAdultLifecycleAgent" not in requested:
+        requested.append("YoungAdultLifecycleAgent")
+        llm_plan["priority_agents"] = requested
     if query and llm_plan["source"] == "llm":
         executed = requested
     else:
@@ -168,6 +222,7 @@ def build_decision_summary(
         ("wm_impact", "summary"),
         ("estate_tax", "summary"),
         ("advisor_handoffs", "summary"),
+        ("young_adult_lifecycle", "summary"),
         ("child_coach", "message"),
     ]:
         item = results.get(key)

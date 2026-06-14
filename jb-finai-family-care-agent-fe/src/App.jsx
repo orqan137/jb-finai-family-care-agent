@@ -1,241 +1,531 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Banknote,
   Brain,
+  CheckCircle2,
+  ClipboardList,
+  Database,
   EyeOff,
   FileJson,
-  GraduationCap,
-  HeartPulse,
+  GitBranch,
+  History,
+  LockKeyhole,
   Network,
   Play,
   RefreshCw,
   ShieldCheck,
-  UserRoundCheck
+  UserRoundCheck,
+  Users,
 } from "lucide-react";
 
-const requesters = [
-  { id: "admin_01", label: "40대 관리자" },
-  { id: "parent_01", label: "고령 부모" },
-  { id: "child_20", label: "20대 자녀" },
-  { id: "child_10", label: "10대 자녀" }
+const DEFAULT_QUERY =
+  "할아버지가 보이스피싱 의심 거래를 가족에게 자세히 알리고 싶지 않을 때, 동의 범위 안에서 은행 상담과 보호자 알림까지 정리해줘.";
+
+const REQUESTERS = [
+  {
+    id: "admin_01",
+    name: "40대 가족 관리자",
+    role: "부모 부양과 자녀 관리를 함께 맡은 컨트롤타워",
+  },
+  {
+    id: "parent_01",
+    name: "고령 부모",
+    role: "실수를 들키고 싶지 않지만 은행 도움은 필요한 사용자",
+  },
+  {
+    id: "child_20",
+    name: "20대 성인 자녀",
+    role: "월세·공과금·군적금·전역 목돈을 따로 관리하는 사용자",
+  },
+  {
+    id: "child_10",
+    name: "10대 자녀",
+    role: "용돈과 소비습관 코칭이 필요한 미성년 사용자",
+  },
 ];
 
-const cards = [
-  { key: "llm_brain", title: "LLM 판단", label: "Planner/Reasoner", icon: Brain },
-  { key: "family_wm_overview", title: "통합 WM", label: "자산/연금/부동산", icon: Banknote },
-  { key: "guardian_alert", title: "이상거래 알림", label: "고령 부모 보호", icon: AlertTriangle },
-  { key: "health_insurance_risk", title: "건강/보험", label: "이종 데이터 연결", icon: HeartPulse },
-  { key: "manager_wm_summary", title: "관리자 영향", label: "부양·은퇴 충돌", icon: Network },
-  { key: "estate_tax_readiness", title: "상속/증여 준비", label: "사전 점검 리스크", icon: ShieldCheck },
-  { key: "advisor_handoff", title: "은행원 Handoff", label: "상담 이력 연결", icon: UserRoundCheck },
-  { key: "adult_child_privacy", title: "성인 자녀 보호", label: "동의 전 비공개", icon: EyeOff },
-  { key: "teen_coaching", title: "10대 코칭", label: "금융교육 미션", icon: GraduationCap },
-  { key: "pattern_learning", title: "패턴 학습", label: "반복 이상거래 플레이북", icon: Brain }
+const SCENARIOS = [
+  "부모님 계좌에서 보이스피싱 의심 거래가 생겼는데 가족에게 금액은 숨기고 은행원 상담만 연결해줘.",
+  "20대 자녀의 월세, 공과금, 아르바이트 수입, 군적금 만기금을 고려해서 위험과 다음 행동을 정리해줘.",
+  "성인 자녀가 상세 소비내역은 숨기고 싶어 한다. 그래도 꼭 필요한 위험 신호와 상담 경로만 알려줘.",
+  "부모님 부동산, 연금, 보험, 상속/증여 준비 리스크를 가족 프라이버시를 지키면서 점검해줘.",
+  "10대 자녀에게 카드 과소비 위험을 무섭지 않게 설명하고 보호자에게는 필요한 알림만 만들어줘.",
 ];
+
+const ANSWER_CARDS = [
+  ["agent_reply", "Agent 최종 응답", "LLMResponderAgent", Brain],
+  ["guardian_alert", "이상거래·보호자 알림", "ParentSafetyAgent", AlertTriangle],
+  ["advisor_handoff", "은행원 상담 연결", "BankAdvisorHandoffAgent", UserRoundCheck],
+  ["adult_child_privacy", "성인 자녀 프라이버시", "ConsentPrivacyGate", EyeOff],
+  ["young_adult_lifecycle", "20대 생애전환", "YoungAdultLifecycleAgent", Banknote],
+  ["estate_tax_readiness", "상속·증여 준비", "EstateTaxReadinessAgent", ClipboardList],
+  ["family_wm_overview", "가족 통합 WM", "FamilyWMInsightAgent", Users],
+  ["health_insurance_risk", "건강·보험 리스크", "HealthInsuranceRiskAgent", ShieldCheck],
+  ["manager_wm_summary", "중년 관리자 영향", "ManagerWMImpactAgent", GitBranch],
+  ["teen_coaching", "10대 금융 코칭", "ChildFinanceCoachAgent", CheckCircle2],
+  ["pattern_learning", "패턴 학습", "PlaybookMemory", Database],
+  ["reflection", "장기 메모리 반영", "ReflectionAgent", History],
+];
+
+const ARTIFACT_TO_AGENT = {
+  family_overview: "FamilyWMInsightAgent",
+  parent_alert: "ParentSafetyAgent",
+  health_insurance: "HealthInsuranceRiskAgent",
+  wm_impact: "ManagerWMImpactAgent",
+  estate_tax: "EstateTaxReadinessAgent",
+  advisor_handoffs: "BankAdvisorHandoffAgent",
+  young_adult_lifecycle: "YoungAdultLifecycleAgent",
+  child_coach: "ChildFinanceCoachAgent",
+};
+
+const PROCESS_STAGES = [
+  {
+    title: "사용자 입력",
+    icon: Users,
+    accent: "blue",
+    getValue: (ctx) => ctx.requesterName,
+    getMeta: (ctx) => ctx.query,
+  },
+  {
+    title: "AI Agent/모델",
+    icon: Brain,
+    accent: "violet",
+    getValue: (ctx) => ctx.planner,
+    getMeta: (ctx) => ctx.model,
+  },
+  {
+    title: "백엔드/API",
+    icon: Network,
+    accent: "teal",
+    getValue: () => "POST /agent/run",
+    getMeta: (ctx) => `${ctx.executedCount}개 agent 실행`,
+  },
+  {
+    title: "프라이버시 Gate",
+    icon: LockKeyhole,
+    accent: "amber",
+    getValue: (ctx) => ctx.privacyScope,
+    getMeta: (ctx) => `응답 노출 메모리 ${ctx.responseMemoryCount}개`,
+  },
+  {
+    title: "상담·알림 Action",
+    icon: UserRoundCheck,
+    accent: "green",
+    getValue: (ctx) => `${ctx.handoffCount}건 handoff`,
+    getMeta: (ctx) => ctx.alertLevel,
+  },
+  {
+    title: "Runtime Store",
+    icon: Database,
+    accent: "slate",
+    getValue: (ctx) => `${ctx.traceCount}개 trace`,
+    getMeta: (ctx) => ctx.runtimeMeta,
+  },
+];
+
+function asText(value, fallback = "-") {
+  if (value === null || value === undefined || value === "") return fallback;
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map((item) => asText(item)).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+function shortText(value, length = 90) {
+  const text = asText(value, "-");
+  return text.length > length ? `${text.slice(0, length)}...` : text;
+}
+
+function normalizeExecution(payload, summary) {
+  if (!payload) {
+    return { executed_agents: [], skipped_agents: [], controlled_by: "-" };
+  }
+
+  const direct = summary.execution || payload?.artifacts?.execution;
+  if (direct?.executed_agents || direct?.skipped_agents) {
+    return {
+      executed_agents: direct.executed_agents || [],
+      skipped_agents: direct.skipped_agents || [],
+      controlled_by: direct.controlled_by || "LLMPlannerAgent",
+    };
+  }
+
+  const artifacts = payload?.artifacts || {};
+  const executed = Object.entries(ARTIFACT_TO_AGENT)
+    .filter(([key]) => Boolean(artifacts[key]))
+    .map(([, agent]) => agent);
+  const skipped = Object.values(ARTIFACT_TO_AGENT).filter((agent) => !executed.includes(agent));
+  return {
+    executed_agents: executed,
+    skipped_agents: skipped,
+    controlled_by: summary.llm_brain?.planner_source === "llm" ? "LLMPlannerAgent" : "fallback_or_full_run",
+  };
+}
 
 function App() {
   const [requesterId, setRequesterId] = useState("admin_01");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(DEFAULT_QUERY);
   const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [showJson, setShowJson] = useState(false);
+  const [runtime, setRuntime] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [showJson, setShowJson] = useState(true);
+  const booted = useRef(false);
 
-  async function runAgent(nextRequester = requesterId, nextQuery = query) {
+  const requester = useMemo(
+    () => REQUESTERS.find((item) => item.id === requesterId) || REQUESTERS[0],
+    [requesterId],
+  );
+
+  async function readJson(path) {
+    const response = await fetch(path);
+    if (!response.ok) throw new Error(`${path} ${response.status}`);
+    return response.json();
+  }
+
+  async function loadRuntime() {
+    try {
+      const [persona, reflections, playbooks, skills] = await Promise.all([
+        readJson("/persona/summary"),
+        readJson("/memory/reflections"),
+        readJson("/memory/playbooks"),
+        readJson("/memory/skills"),
+      ]);
+      setRuntime({ persona, reflections, playbooks, skills });
+    } catch (err) {
+      setRuntime({ error: err.message });
+    }
+  }
+
+  async function runAgent(nextQuery = query, nextRequesterId = requesterId) {
     setLoading(true);
     setError("");
     try {
       const response = await fetch("/agent/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requester_id: nextRequester, query: nextQuery.trim() || null })
+        body: JSON.stringify({
+          requester_id: nextRequesterId,
+          query: nextQuery.trim() || null,
+        }),
       });
       if (!response.ok) {
-        throw new Error(`API ${response.status}`);
+        const body = await response.text();
+        throw new Error(body || `agent/run ${response.status}`);
       }
-      setResult(await response.json());
+      const payload = await response.json();
+      setResult(payload);
+      await loadRuntime();
     } catch (err) {
-      setError(err.message || "Agent 실행 실패");
+      setError(err.message || "Agent 실행 중 오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    runAgent("admin_01");
+    if (booted.current) return;
+    booted.current = true;
+    runAgent(DEFAULT_QUERY, "admin_01");
   }, []);
 
-  const brain = result?.decision_summary?.llm_brain;
-  const execution = result?.decision_summary?.execution;
-  const advisorRows = result?.decision_summary?.advisor_handoffs ?? [];
-  const traceRows = result?.trace ?? [];
-  const visibleTrace = useMemo(() => traceRows.slice(0, 8), [traceRows]);
+  const summary = result?.decision_summary || {};
+  const execution = normalizeExecution(result, summary);
+  const brain = summary.llm_brain || {};
+  const memory = summary.memory_security || result?.memory_security || {};
+  const advisorRows = summary.advisor_handoffs || [];
+  const urgent = summary.urgent_alerts?.[0];
+  const trace = result?.trace || [];
+  const answer = result?.answer || {};
+  const runtimeMeta = runtime?.error
+    ? "연결 대기"
+    : `persona ${runtime?.persona?.seed_count || 0} · memory ${
+        runtime?.reflections?.reflections?.length || 0
+      } · playbook ${runtime?.playbooks?.playbooks?.length || 0}`;
+
+  const context = {
+    requesterName: requester.name,
+    query: shortText(result?.query || query, 78),
+    planner: `planner ${brain.planner_source || "대기"}`,
+    model: result ? `${result.model} / ${result.agent_framework}` : "Gemma 연결 대기",
+    executedCount: execution.executed_agents?.length || 0,
+    privacyScope: memory.scope || memory.policy_scope || "gate 대기",
+    responseMemoryCount: memory.response_memory_ids?.length || 0,
+    handoffCount: advisorRows.length,
+    alertLevel: urgent ? `${urgent.level} · ${urgent.subject_id}` : "긴급 알림 없음",
+    traceCount: trace.length,
+    runtimeMeta,
+  };
+
+  const activeAgents = new Set(execution.executed_agents || []);
+  const skippedAgents = new Set(execution.skipped_agents || []);
 
   return (
-    <main className="shell">
-      <section className="hero">
-        <div>
-          <p className="eyebrow">JB Fin:AI Challenge · Family LifeLong WM</p>
-          <h1>JB Family Fin Care Agent</h1>
-          <p className="lead">
-            가족 금융 리스크를 함께 돌보되, 민감정보는 개인의 것으로 남긴다.
-            LLM이 실행 계획·위험 해석·최종 응답을 맡고, tool과 gate가 계산·마스킹·검증을 고정한다.
+    <main className="appShell">
+      <section className="controlSurface">
+        <div className="serviceIntro">
+          <div className="productMark">
+            <ShieldCheck size={22} />
+            <span>우리 가족 안심금융 Agent</span>
+          </div>
+          <h1>가족에게 다 말하지 않아도, 위험은 혼자 떠안지 않게.</h1>
+          <p>
+            고령 부모와 성인 자녀의 상세 금융정보는 가리고, Agent가 위험 판단과 은행 상담 연결을
+            대신 진행하는 가족 단위 LifeLong WM 시연 화면입니다.
           </p>
+          <div className="statusStrip" aria-live="polite">
+            <span className={loading ? "dot busy" : "dot"} />
+            <strong>{loading ? "Agent 실행 중" : result ? "Agent 실행 완료" : "실행 대기"}</strong>
+            <span>{result ? `${trace.length}개 trace · ${context.executedCount}개 agent` : "FastAPI 연결 필요"}</span>
+          </div>
         </div>
-        <div className="heroPanel" aria-label="Agent pipeline summary">
-          <Pipeline />
-        </div>
-      </section>
 
-      <section className="toolbar" aria-label="Agent controls">
-        <div className="segments">
-          {requesters.map((item) => (
-            <button
-              key={item.id}
-              className={item.id === requesterId ? "segment active" : "segment"}
-              onClick={() => {
-                setRequesterId(item.id);
-                runAgent(item.id);
-              }}
-            >
-              {item.label}
+        <div className="requestConsole">
+          <div className="consoleHeader">
+            <span>시연 입력</span>
+            <button className="ghostButton" type="button" onClick={loadRuntime}>
+              <RefreshCw size={16} />
+              Store
             </button>
-          ))}
-        </div>
-        <input
-          className="queryInput"
-          type="text"
-          value={query}
-          placeholder="질의 입력 (비우면 전체 정기 점검) 예: 부모님 계좌 이상거래만 확인해줘"
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !loading) runAgent();
-          }}
-          style={{ flex: 1, minWidth: 260, padding: "10px 12px", borderRadius: 8, border: "1px solid #2a3650", background: "transparent", color: "inherit", fontSize: 14 }}
-        />
-        <div className="actions">
-          <button className="iconButton primary" onClick={() => runAgent()} disabled={loading} title="Agent 실행">
-            {loading ? <RefreshCw className="spin" size={18} /> : <Play size={18} />}
-            <span>Agent 실행</span>
-          </button>
-          <button className="iconButton" onClick={() => setShowJson((value) => !value)} title="JSON 보기">
-            <FileJson size={18} />
-            <span>JSON</span>
-          </button>
-        </div>
-      </section>
-
-      {error && <p className="error">{error}</p>}
-
-      {result?.answer?.agent_reply && (
-        <section className="brainBand" style={{ marginBottom: 10 }}>
-          <div>
-            <span className="label">Agent 최종 응답{result?.query ? ` · "${result.query}"` : ""}</span>
-            <h2 style={{ fontSize: 17, lineHeight: 1.5 }}>{result.answer.agent_reply}</h2>
           </div>
-        </section>
-      )}
 
-      <section className="brainBand">
-        <div>
-          <span className="label">LLM Brain</span>
-          <h2>LLM 판단이 먼저 오고, tool 관찰과 privacy gate가 뒤를 받친다</h2>
-        </div>
-        <div className="brainStats">
-          <Stat label="Planner" value={brain?.planner_source ?? "-"} />
-          <Stat label="Risk reasoning" value={brain?.risk_reasoning_source ?? "-"} />
-          <Stat label="실행 Agent" value={execution ? `${execution.executed_agents.length}개` : "-"} />
-          <Stat label="제외 Agent" value={execution ? `${execution.skipped_agents.length}개` : "-"} />
-          <Stat label="Trace" value={traceRows.length ? `${traceRows.length} steps` : "-"} />
-        </div>
-      </section>
-
-      {execution?.skipped_agents?.length > 0 && (
-        <section className="brainBand" style={{ marginTop: 10 }}>
-          <div>
-            <span className="label">Planner 실행 제어</span>
-            <h2 style={{ fontSize: 16 }}>
-              이번 질의에서 LLM이 실행: {execution.executed_agents.join(", ")} / 제외: {execution.skipped_agents.join(", ")}
-            </h2>
-          </div>
-        </section>
-      )}
-
-      <section className="cardGrid">
-        {cards.map(({ key, title, label, icon: Icon }) => (
-          <article className="infoCard" key={key}>
-            <div className="cardHead">
-              <Icon size={20} />
-              <span>{label}</span>
-            </div>
-            <h3>{title}</h3>
-            <p>{result?.answer?.[key] ?? "Agent 실행 대기 중"}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="split">
-        <article className="panel">
-          <div className="sectionTitle">
-            <ShieldCheck size={20} />
-            <h2>상담 Handoff 공개 범위</h2>
-          </div>
-          <div className="advisorTable">
-            {advisorRows.map((row) => (
-              <div className="advisorRow" key={row.subject_id}>
-                <span>{row.subject_id}</span>
-                <strong>{row.visible ? row.advisor : "비공개"}</strong>
-                <em>{row.scope}</em>
-                <p>{row.next_action}</p>
-              </div>
+          <div className="requesterGrid" role="tablist" aria-label="요청자 선택">
+            {REQUESTERS.map((item) => (
+              <button
+                className={`requesterButton ${requesterId === item.id ? "active" : ""}`}
+                key={item.id}
+                type="button"
+                onClick={() => setRequesterId(item.id)}
+                title={item.role}
+              >
+                <span>{item.name}</span>
+                <small>{item.id}</small>
+              </button>
             ))}
+          </div>
+
+          <label className="queryBox">
+            <span>요청 문장</span>
+            <textarea value={query} onChange={(event) => setQuery(event.target.value)} rows={4} />
+          </label>
+
+          <div className="scenarioRail">
+            {SCENARIOS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="scenarioButton"
+                onClick={() => {
+                  setQuery(item);
+                  runAgent(item, requesterId);
+                }}
+              >
+                {shortText(item, 42)}
+              </button>
+            ))}
+          </div>
+
+          <div className="runRow">
+            <button className="runButton" type="button" onClick={() => runAgent()} disabled={loading}>
+              {loading ? <RefreshCw className="spin" size={18} /> : <Play size={18} />}
+              Agent 실행
+            </button>
+            <button className="jsonButton" type="button" onClick={() => setShowJson((value) => !value)}>
+              <FileJson size={18} />
+              JSON
+            </button>
+          </div>
+          {error ? <div className="errorBanner">{error}</div> : null}
+        </div>
+      </section>
+
+      <section className="pipelineSection" aria-label="서비스 파이프라인">
+        <div className="sectionHeading">
+          <span>Live Pipeline</span>
+          <h2>사용자 입력에서 Agent 판단, 상담 액션, JSON 기록까지</h2>
+        </div>
+        <div className="pipelineGrid">
+          {PROCESS_STAGES.map((stage, index) => {
+            const Icon = stage.icon;
+            return (
+              <article className={`pipelineStep ${stage.accent}`} key={stage.title}>
+                <div className="stepIndex">{index + 1}</div>
+                <Icon size={22} />
+                <h3>{stage.title}</h3>
+                <strong>{stage.getValue(context)}</strong>
+                <p>{stage.getMeta(context)}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="decisionGrid">
+        <article className="decisionPanel large">
+          <div className="panelTopline">
+            <Brain size={19} />
+            <span>판단</span>
+          </div>
+          <h2>{answer.agent_reply || "Agent 응답을 기다리는 중입니다."}</h2>
+          <div className="metricGrid">
+            <div>
+              <span>Planner</span>
+              <strong>{brain.planner_source || "-"}</strong>
+            </div>
+            <div>
+              <span>Risk Reasoner</span>
+              <strong>{brain.risk_reasoning_source || "-"}</strong>
+            </div>
+            <div>
+              <span>Responder</span>
+              <strong>{brain.responder_source || "-"}</strong>
+            </div>
+            <div>
+              <span>Control</span>
+              <strong>{execution.controlled_by || "-"}</strong>
+            </div>
           </div>
         </article>
 
-        <article className="panel">
-          <div className="sectionTitle">
-            <Network size={20} />
-            <h2>Agent Trace</h2>
+        <article className="decisionPanel">
+          <div className="panelTopline">
+            <LockKeyhole size={19} />
+            <span>프라이버시 절충</span>
+          </div>
+          <h3>{context.privacyScope}</h3>
+          <p>{summary.privacy_blocks?.[0]?.reason || answer.adult_child_privacy || "동의 범위 판정 대기"}</p>
+          <dl className="compactFacts">
+            <div>
+              <dt>분석 메모리</dt>
+              <dd>{memory.analysis_memory_ids?.length || 0}</dd>
+            </div>
+            <div>
+              <dt>응답 노출</dt>
+              <dd>{memory.response_memory_ids?.length || 0}</dd>
+            </div>
+            <div>
+              <dt>비공개 노출</dt>
+              <dd>{memory.private_memory_exposed_count || 0}</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article className="decisionPanel">
+          <div className="panelTopline">
+            <UserRoundCheck size={19} />
+            <span>행동</span>
+          </div>
+          <h3>{context.alertLevel}</h3>
+          <p>{urgent?.reason || "현재 긴급 보호자 알림은 생성되지 않았습니다."}</p>
+          <div className="handoffList">
+            {advisorRows.slice(0, 4).map((item) => (
+              <div className="handoffRow" key={`${item.subject_id}-${item.next_action}`}>
+                <strong>{item.subject_id}</strong>
+                <span>{item.advisor || "담당자 비공개"}</span>
+                <em>{item.scope}</em>
+                <p>{item.next_action}</p>
+              </div>
+            ))}
+            {!advisorRows.length ? <div className="emptyLine">상담 handoff 없음</div> : null}
+          </div>
+        </article>
+      </section>
+
+      <section className="agentGrid">
+        {ANSWER_CARDS.map(([key, title, agentName, Icon]) => {
+          const isExecuted = activeAgents.has(agentName);
+          const isSkipped = skippedAgents.has(agentName);
+          return (
+            <article className={`agentCard ${isExecuted ? "executed" : ""} ${isSkipped ? "skipped" : ""}`} key={key}>
+              <div className="agentCardHead">
+                <Icon size={18} />
+                <span>{agentName}</span>
+              </div>
+              <h3>{title}</h3>
+              <p>{answer[key] || "이번 실행에서 아직 생성되지 않았습니다."}</p>
+              <strong>{isExecuted ? "executed" : isSkipped ? "skipped" : "gate/fixed"}</strong>
+            </article>
+          );
+        })}
+      </section>
+
+      <section className="auditGrid">
+        <article className="tracePanel">
+          <div className="sectionHeading compact">
+            <span>검증/개선</span>
+            <h2>Agent trace timeline</h2>
           </div>
           <div className="traceList">
-            {visibleTrace.map((row) => (
-              <div className="traceItem" key={row.id}>
-                <span>{row.id}</span>
-                <strong>{row.agent}</strong>
-                <p>{row.action}{row.handoff_to ? ` → ${row.handoff_to}` : ""}</p>
+            {trace.map((item) => (
+              <div className="traceRow" key={item.id}>
+                <span>{item.id}</span>
+                <strong>{item.agent}</strong>
+                <em>{item.phase}</em>
+                <p>
+                  {item.action}
+                  {item.handoff_to ? ` → ${item.handoff_to}` : ""}
+                </p>
               </div>
             ))}
+            {!trace.length ? <div className="emptyLine">trace 생성 대기</div> : null}
+          </div>
+        </article>
+
+        <article className="runtimePanel">
+          <div className="sectionHeading compact">
+            <span>Runtime Store(JSON)</span>
+            <h2>데이터·메모리 상태</h2>
+          </div>
+          <div className="storeGrid">
+            <div>
+              <span>Persona seeds</span>
+              <strong>{runtime?.persona?.seed_count || result?.persona_seed_summary?.seed_count || 0}</strong>
+              <p>{asText(runtime?.persona?.source || result?.persona_seed_summary?.source, "source 대기")}</p>
+            </div>
+            <div>
+              <span>Reflections</span>
+              <strong>{runtime?.reflections?.reflections?.length || 0}</strong>
+              <p>상담 재사용 메모리</p>
+            </div>
+            <div>
+              <span>Playbooks</span>
+              <strong>{runtime?.playbooks?.playbooks?.length || 0}</strong>
+              <p>비식별 위험 패턴</p>
+            </div>
+            <div>
+              <span>Skills</span>
+              <strong>{runtime?.skills?.skills?.length || 0}</strong>
+              <p>검증 절차 목록</p>
+            </div>
+          </div>
+          <div className="executionList">
+            <div>
+              <span>실행 agent</span>
+              <p>{asText(execution.executed_agents, "없음")}</p>
+            </div>
+            <div>
+              <span>제외 agent</span>
+              <p>{asText(execution.skipped_agents, "없음")}</p>
+            </div>
+            <div>
+              <span>우선순위</span>
+              <p>{asText(brain.priority_agents, "대기")}</p>
+            </div>
           </div>
         </article>
       </section>
 
-      {showJson && (
+      {showJson ? (
         <section className="jsonPanel">
-          <pre>{JSON.stringify(result, null, 2)}</pre>
+          <div className="sectionHeading compact">
+            <span>시연영상 기록용</span>
+            <h2>Agent 실행 JSON</h2>
+          </div>
+          <pre>{JSON.stringify(result || { status: "waiting_for_agent_run" }, null, 2)}</pre>
         </section>
-      )}
+      ) : null}
     </main>
-  );
-}
-
-function Pipeline() {
-  const steps = ["LLM Planner", "Memory Gate", "Tool Agents", "Privacy Gate", "LLM Responder"];
-  return (
-    <div className="pipeline">
-      {steps.map((step) => (
-        <div className="pipeStep" key={step}>{step}</div>
-      ))}
-    </div>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <div className="stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
   );
 }
 

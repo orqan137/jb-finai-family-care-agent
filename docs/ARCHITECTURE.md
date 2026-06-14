@@ -21,7 +21,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1 "LifeLong WM AI Agent" 제출용.
 | 생애주기·성향별 응답 조정 + 최종 응답 합성 | `intervention_style`+`LLMResponderAgent` | 예시 기능 4 |
 | 동의 기반 사생활 보호 (자녀 소비 차단, 금액 밴드 마스킹) | `ConsentPrivacyGate`+`policy.py` | 개인정보·보안 |
 | 전담 은행원 핸드오프 + 상담 이력 연결 | `BankAdvisorHandoffAgent` | 차별 기능 |
-| 부양→은퇴 영향, 상속/증여 준비 점검, 10대 용돈 코칭 | `ManagerWMImpact`/`EstateTax`/`ChildCoach` | 개인별 인사이트 |
+| 부양→은퇴 영향, 상속/증여 준비 점검, 20대 생애전환, 10대 용돈 코칭 | `ManagerWMImpactAgent`/`EstateTaxReadinessAgent`/`YoungAdultLifecycleAgent`/`ChildFinanceCoachAgent` | 개인별 인사이트 |
 | 반복 패턴 학습: 플레이북 → 위험 가중 → SKILL.md 승격 | `memory/playbook.py`+`memory/skills.py` | 혁신성·확장성 |
 | 장기기억: reflection + MEMORY.md 운영원칙 누적 | `ReflectionAgent`+`memory/store.py` | 장기기억/피드백 |
 
@@ -32,12 +32,13 @@ JB금융그룹 Fin:AI Challenge 지정주제 1 "LifeLong WM AI Agent" 제출용.
   → LLMPlannerAgent      [LLM] 실행할 agent·우선순위 선택
        ↑ 기억 주입: known_playbooks + known_skills + memory_tags
   → MemorySecurityGate   분석용/응답노출용 기억 분리        (생략 불가)
-  → 도메인 Agent ×7       planner가 고른 것만, 고른 순서로 실행
+  → 도메인 Agent ×8       planner가 고른 것만, 고른 순서로 실행
        └ ParentSafety: fraud_score(tool) + 플레이북 재발 가중(+0.05/회, ≤0.15)
                        → LLMRiskReasoningAgent [LLM] 위험 해석
   → ConsentPrivacyGate   동의 scope 판정·마스킹             (생략 불가)
   → LLMResponderAgent    [LLM] gate 통과 요약만으로 최종 응답
-  → PlaybookDistill      패턴 학습 → 3회 검증 시 SKILL.md 승격
+  → Playbook memory distillation
+                         패턴 학습 → 3회 검증 시 SKILL.md 승격
   → ReflectionAgent      [LLM] 운영 원칙 → reflection + MEMORY.md
   → answer 카드 12개 + 전 과정 JSON trace
 ```
@@ -57,7 +58,7 @@ JB금융그룹 Fin:AI Challenge 지정주제 1 "LifeLong WM AI Agent" 제출용.
 src/
 ├── orchestrator.py      실행 루프 (조립·순서만)
 ├── agents/              [LLM 판단] planner·risk_reasoner·responder·reflection + registry
-│   └── domain/          [업무 도메인 7개] parent_safety, family_insight, ...
+│   └── domain/          [업무 도메인 8개] parent_safety, family_insight, ...
 ├── memory/              store(에피소드) · playbook(절차) · skills(SKILL.md/MEMORY.md)
 ├── gates/               consent_gate · memory_gate (planner가 생략 불가)
 ├── tools/               순수 계산 함수 (LLM 없음)
@@ -68,7 +69,7 @@ src/
 ## 4. 검증 상태
 
 - 단위테스트 20개 (페르소나 9 + 플레이북 6 + 스킬 5) — 통과
-- 페르소나 시나리오 자동 체크 34개 × 2경로(mock·real Gemma) — 통과
+- 페르소나 시나리오 자동 체크 38개 × 2경로(mock·real Gemma) — 통과
 - API 전수: `/agent/run` 200, 불량 요청 400, `/memory/{playbooks,skills,reflections}` 200
 - 실 LLM(Gemma) 시연 검증: `python scripts_check_llm_path.py` → LLM planner 제어 PASS
 - 시나리오별 JSON trace: `python scripts_run_scenarios.py --mock-llm` → `runtime/scenario_runs/latest/index.json`

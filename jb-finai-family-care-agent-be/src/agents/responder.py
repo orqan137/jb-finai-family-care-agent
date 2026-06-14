@@ -15,6 +15,7 @@ def llm_responder_agent(data, trace, requester_id, query, llm_plan, gated_answer
     key_answers = {key: text for key, text in gated_answers.items() if text and text != SKIPPED_ANSWER}
     fallback = (
         f"'{effective_query}' 요청에 대한 핵심 결과입니다. "
+        + "가족에게 다 말하지 않아도 위험은 혼자 떠안지 않도록, 동의 범위 안에서 확인 가능한 조치부터 제안합니다. "
         + " ".join(list(key_answers.values())[:3])
     )
     context = {
@@ -28,7 +29,8 @@ def llm_responder_agent(data, trace, requester_id, query, llm_plan, gated_answer
     reply, source = llm_client.call_llm(
         "다음은 동의/마스킹 gate를 통과한 결과 요약이다. 요청자의 질의에 직접 답하는 "
         "최종 한국어 응답을 3~5문장으로 작성하라. 위 요약에 없는 금액·수취인·계좌 정보를 "
-        "만들어내지 말고, 필요한 다음 행동을 마지막에 한 문장으로 제안하라.",
+        "만들어내지 말고, 가족에게 다 말하지 않아도 위험은 혼자 떠안지 않게 한다는 관점에서 "
+        "본인 확인, 동의 요청, 전담 은행원 상담 같은 필요한 다음 행동을 마지막에 한 문장으로 제안하라.",
         str(context),
         fallback,
         max_tokens=420,

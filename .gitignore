@@ -13,6 +13,7 @@ venv/
 env/
 node_modules/
 dist/
+outputs/
 
 jb-finai-family-care-agent-be/runtime/*.json
 jb-finai-family-care-agent-be/runtime/knowledge/

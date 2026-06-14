@@ -7,10 +7,10 @@
 - `LLMPlannerAgent`: 질의, 요청자, 가족 이벤트, 장기기억을 보고 실행할 agent와 우선순위를 선택
 - `FamilyOrchestrator`: planner가 고른 agent만 선택 순서대로 실행하고, 제외 agent는 trace에 기록
 - `MemorySecurityGate`: 장기기억을 분석용과 응답 노출용으로 분리
-- 도메인 agent 7개: 통합 WM, 부모 이상거래, 건강/보험, 부양·은퇴 영향, 상속/증여 준비, 은행원 handoff, 10대 용돈 코칭
+- 도메인 agent 8개: 통합 WM, 부모 이상거래, 건강/보험, 부양·은퇴 영향, 상속/증여 준비, 은행원 handoff, 20대 생애전환, 10대 용돈 코칭
 - `LLMRiskReasoningAgent`: 이상거래 tool 관찰값과 동의 범위를 근거로 위험 해석과 다음 행동 판단
 - `ConsentPrivacyGate`: 가족 간 상세 자산·거래·상담 이력 공개 범위 판정
-- `PlaybookDistillAgent`: 반복 이상거래 패턴을 비식별 playbook으로 누적하고 재발 시 위험 가중
+- `Playbook memory distillation`: 반복 이상거래 패턴을 비식별 playbook으로 누적하고 재발 시 위험 가중
 - `ReflectionAgent`: 실행 교훈을 reflection memory와 `MEMORY.md`로 누적
 - `SKILL.md` 승격: 같은 비식별 패턴이 3회 이상 검증되면 대응 절차를 `runtime/knowledge/skills/`에 저장
 
@@ -26,7 +26,7 @@ jb-finai-family-care-agent-be/
       risk_reasoner.py   # LLM 위험 해석
       responder.py       # LLM 최종 응답
       reflection.py      # LLM 장기기억 작성
-      domain/            # 업무 agent 7개
+      domain/            # 업무 agent 8개
     gates/
       consent_gate.py
       memory_gate.py
@@ -172,6 +172,7 @@ python scripts_demo_live.py
 | 건강, 보험 등 이종 데이터 연계 | `HealthInsuranceRiskAgent` |
 | 사용자 특성별 적응형 안내 | 생애주기별 `intervention_style` + `LLMResponderAgent` |
 | 상담/영업점 연결 | `BankAdvisorHandoffAgent` |
+| 20대 생애전환 금융 케어 | `YoungAdultLifecycleAgent` |
 | 장기 메모리 | reflection memory, playbook memory, `MEMORY.md`, `SKILL.md` |
 | Agent orchestration | `orchestrator.py`, `AGENT_REGISTRY`, `trace`, `artifacts` |
 

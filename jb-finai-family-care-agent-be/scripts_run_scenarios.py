@@ -141,8 +141,11 @@ def select_mock_agents(query):
         return list(RUNNABLE_AGENTS)
     if "이상거래" in query or "이체" in query or "계좌" in query:
         return ["ParentSafetyAgent", "BankAdvisorHandoffAgent"]
-    if "소비내역" in query or "청년" in query or "저축" in query:
-        return ["BankAdvisorHandoffAgent"]
+    if "소비내역" in query or "청년" in query or "저축" in query or "자취" in query or "군적금" in query:
+        agents = ["YoungAdultLifecycleAgent"]
+        if "상담" in query:
+            agents.append("BankAdvisorHandoffAgent")
+        return agents
     if "건강" in query or "보험" in query:
         return ["HealthInsuranceRiskAgent", "ManagerWMImpactAgent", "BankAdvisorHandoffAgent"]
     if "상속" in query or "증여" in query:
@@ -196,7 +199,7 @@ def scenario_1():
     r = orchestrate("admin_01")
     preview(r)
     ex = r["decision_summary"]["execution"]
-    check("정기 점검은 7개 도메인 agent 전체 실행", len(ex["executed_agents"]) == 7)
+    check("정기 점검은 전체 도메인 agent 실행", len(ex["executed_agents"]) == len(RUNNABLE_AGENTS))
     check("부모 이상거래 알림은 alert_only로 금액 마스킹", r["artifacts"]["parent_alert"]["redacted_transaction"]["amount"] == "고액")
     check("성인 자녀 상세 소비는 차단", not r["artifacts"]["adult_privacy"]["policy"]["detail_allowed"])
     check("부모 private memory는 관리자 응답에 노출되지 않음", r["memory_security"]["private_memory_exposed_count"] == 0)
@@ -214,7 +217,7 @@ def scenario_2():
         check("ParentSafetyAgent가 실행 목록에 포함", "ParentSafetyAgent" in ex["executed_agents"])
         check("질의 무관 agent가 제외됨", len(ex["skipped_agents"]) >= 1)
     else:
-        check("LLM fallback이면 전체 실행으로 안전 동작", len(ex["executed_agents"]) == 7)
+        check("LLM fallback이면 전체 실행으로 안전 동작", len(ex["executed_agents"]) == len(RUNNABLE_AGENTS))
     check("ConsentPrivacyGate는 planner가 생략하지 못함", any(t["agent"] == "ConsentPrivacyGate" for t in r["trace"]))
     return r
 
@@ -225,7 +228,9 @@ def scenario_3():
     r = orchestrate("admin_01", query=query)
     preview(r)
     ap = r["artifacts"]["adult_privacy"]
+    ya = r["artifacts"].get("young_adult_lifecycle")
     check("성인 자녀 소비 상세는 private scope", ap["policy"]["scope"] == "private")
+    check("20대 자취비/군적금 상세도 private scope", ya is not None and ya["policy"]["scope"] == "private" and not ya["visible"])
     check("동의 요청 안내가 포함됨", "동의" in ap["message"])
     handoffs = r["artifacts"].get("advisor_handoffs")
     check("성인 자녀 상담 이력도 부모에게 비공개", handoffs is None or not handoffs["handoffs"]["child_20"]["visible"])
@@ -283,13 +288,17 @@ def scenario_7():
 
 
 def scenario_8():
-    query = "내 청년 저축과 소비 상담 내역 확인해줘"
-    header("S8. 20대 성인 자녀 본인 - 저축/상담 확인", "child_20", query)
+    query = "내 청년 자취비, 군적금, 소비 상담 내역 확인해줘"
+    header("S8. 20대 성인 자녀 본인 - 자취/군적금/상담 확인", "child_20", query)
     r = orchestrate("child_20", query=query)
     preview(r)
     ap = r["artifacts"]["adult_privacy"]
+    ya = r["artifacts"].get("young_adult_lifecycle")
     handoffs = r["artifacts"].get("advisor_handoffs")
     check("성인 자녀 본인은 owner scope", ap["policy"]["scope"] == "owner")
+    check("YoungAdultLifecycleAgent가 실행됨", ya is not None and "YoungAdultLifecycleAgent" in r["decision_summary"]["execution"]["executed_agents"])
+    check("자취 고정비와 군적금 만기 목돈을 함께 점검", ya is not None and ya["visible"] and ya["rent"] > 0 and ya["military_savings"] > 0)
+    check("고위험 투자 유입을 risk tag로 표시", ya is not None and any("투자" in tag for tag in ya["risk_tags"]))
     check("본인 상담사는 정하늘", handoffs is not None and handoffs["handoffs"]["child_20"]["advisor"]["name"] == "정하늘")
     check("부모 이상거래 긴급 알림은 성인 자녀에게 노출되지 않음", not r["decision_summary"]["urgent_alerts"])
     return r
@@ -398,9 +407,9 @@ SCENARIOS = [
     {
         "id": "S8",
         "slug": "adult_child_owner_advisor",
-        "title": "20대 성인 자녀 본인 - 저축/상담 확인",
+        "title": "20대 성인 자녀 본인 - 자취/군적금/상담 확인",
         "requester": "child_20",
-        "query": "내 청년 저축과 소비 상담 내역 확인해줘",
+        "query": "내 청년 자취비, 군적금, 소비 상담 내역 확인해줘",
         "fn": scenario_8,
     },
     {

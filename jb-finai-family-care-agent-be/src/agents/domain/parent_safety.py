@@ -58,7 +58,7 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
     playbook = record_fraud_pattern(tx, reasons, score, llm_reasoning.get("next_action"))
     add_trace(
         trace,
-        "PlaybookDistillAgent",
+        "PlaybookMemoryDistillation",
         "learn_fraud_pattern",
         {"signature": playbook["signature"], "known_before": bool(boost_note)},
         {"occurrence_count": playbook["occurrence_count"], "update_status": playbook["update_status"]},
@@ -70,7 +70,7 @@ def parent_safety_agent(data, trace, requester_id, parent_id):
     if skill and skill["status"] == "promoted":
         add_trace(
             trace,
-            "PlaybookDistillAgent",
+            "PlaybookMemoryDistillation",
             "promote_pattern_to_skill_md",
             {"signature": playbook["signature"], "threshold_reached": True},
             {"skill": skill["name"], "path": skill["path"]},

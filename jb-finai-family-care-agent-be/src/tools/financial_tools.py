@@ -130,6 +130,71 @@ def adult_child_privacy_message():
     return "성인 가족 구성원의 상세 소비내역은 본인 동의가 필요합니다. 관리자는 위험 요약 또는 동의 요청만 볼 수 있습니다."
 
 
+def assets_for(data, owner_id):
+    return [asset for asset in data.get("assets", []) if asset["owner_id"] == owner_id]
+
+
+def young_adult_lifecycle_profile(data, owner_id):
+    transactions = transactions_for(data, owner_id)
+    assets = assets_for(data, owner_id)
+
+    def tx_total(categories):
+        return sum(tx["amount"] for tx in transactions if tx["category"] in categories)
+
+    def asset_total(types):
+        return sum(asset["amount"] for asset in assets if asset["type"] in types)
+
+    rent = tx_total({"rent"})
+    utilities = tx_total({"utilities"})
+    living_cost = tx_total({"food", "living_cost", "subscription"})
+    fixed_cost = rent + utilities + tx_total({"living_cost", "subscription"})
+    monthly_income = asset_total({"part_time_income", "monthly_income"})
+    military_savings = asset_total({"military_savings"})
+    student_debt = asset_total({"student_debt"})
+    investment_attempt = tx_total({"investment_attempt"})
+
+    risk_tags = []
+    if rent or utilities:
+        risk_tags.append("자취 고정비 관리 필요")
+    if monthly_income and fixed_cost >= monthly_income * 0.75:
+        risk_tags.append("아르바이트 수입 대비 고정비 부담 높음")
+    if military_savings:
+        risk_tags.append("군적금 만기 목돈 배분 계획 필요")
+    if investment_attempt >= 1_000_000:
+        risk_tags.append("전역 목돈의 고위험 투자 유입 주의")
+    if student_debt:
+        risk_tags.append("학자금/생활비 대출 상환 계획 필요")
+
+    recommended_actions = [
+        "월세, 관리비, 공과금, 통신비를 먼저 고정비 예산으로 묶기",
+        "군적금 만기 목돈은 비상금, 복학비, 저축, 투자 가능 금액으로 분리하기",
+        "고위험 투자나 낯선 광고성 송금은 은행원 상담 전 보류하기",
+    ]
+    if student_debt:
+        recommended_actions.append("학자금/생활비 대출 상환 일정을 복학·취업 계획과 함께 점검하기")
+
+    summary = (
+        f"20대 성인 자녀는 자취 고정비 {money_band(fixed_cost)}와 "
+        f"군적금 만기 목돈 {asset_amount_band(military_savings)}을 함께 관리해야 합니다. "
+        "상세 소비와 목돈 배분은 본인 동의 범위 안에서만 공유됩니다."
+    )
+
+    return {
+        "stage_tags": ["university_renter", "military_transition", "adult_privacy"],
+        "monthly_income": monthly_income,
+        "rent": rent,
+        "utilities": utilities,
+        "living_cost": living_cost,
+        "fixed_cost": fixed_cost,
+        "military_savings": military_savings,
+        "student_debt": student_debt,
+        "investment_attempt": investment_attempt,
+        "risk_tags": risk_tags,
+        "recommended_actions": recommended_actions,
+        "summary": summary,
+    }
+
+
 def family_wm_overview(data):
     asset_types = {}
     for asset in data.get("assets", []):

@@ -1,0 +1,89 @@
+{
+  "generated_on": "2026-06-14",
+  "dataset_type": "public-data-calibrated synthetic anchors",
+  "note": "개별 원자료를 복제하지 않고, 공개 통계의 평균·비율·위험 신호를 이용해 가족 금융 케어 데모 금액대를 보정했다.",
+  "anchors": [
+    {
+      "id": "household_finance_2025",
+      "source": "한국은행·국가데이터처·금융감독원, 2025년 가계금융복지조사 결과",
+      "url": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=10094917",
+      "observed_values": {
+        "average_household_asset_krw": 566780000,
+        "average_household_debt_krw": 95340000,
+        "average_household_income_2024_krw": 74270000,
+        "average_disposable_income_2024_krw": 60320000,
+        "financial_debt_holder_average_debt_krw": 130570000,
+        "financial_debt_holder_rate_age_40s_percent": 68.8
+      },
+      "used_for": ["관리자 주택담보대출", "가족 순자산 수준", "부모 부동산 중심 상속 점검"]
+    },
+    {
+      "id": "household_income_spending_2025",
+      "source": "국가데이터처, 2025년 4분기 및 연간 가계동향조사 결과",
+      "url": "https://www.kostat.go.kr/board.es?act=view&bid=214&list_no=443727&mid=a10301010000&ref_bid=&tag=",
+      "observed_values": {
+        "q4_average_monthly_income_krw": 5422000,
+        "q4_average_monthly_consumption_krw": 3008000,
+        "annual_average_monthly_consumption_krw": 2939000,
+        "q4_average_disposable_income_krw": 4349000
+      },
+      "used_for": ["관리자 월 현금흐름", "가족 생활비·교육비·부양비 압박 시나리오"]
+    },
+    {
+      "id": "youth_life_2024",
+      "source": "국무조정실, 2024년 청년의 삶 실태조사 결과",
+      "url": "https://www.opm.go.kr/opm/news/press1.do?articleNo=158583&attachNo=146521&mode=download",
+      "observed_values": {
+        "youth_household_monthly_living_cost_krw": 2130000,
+        "average_youth_income_krw": 26250000,
+        "average_youth_debt_krw": 16370000,
+        "average_youth_asset_krw": 50120000
+      },
+      "used_for": ["20대 자녀 독립·저축·구독 지출", "성인 자녀 프라이버시 시나리오"]
+    },
+    {
+      "id": "elderly_statistics_2025",
+      "source": "국가데이터처, 2025 고령자 통계",
+      "url": "https://www.kostat.go.kr/board.es?act=view&bid=10820&list_no=438832&mid=a10301010000&ref_bid=&tag=",
+      "observed_values": {
+        "share_age_65_plus_korea_percent": 20.3,
+        "share_age_65_plus_jeonbuk_percent": 25.4,
+        "elderly_household_share_percent": 27.6
+      },
+      "used_for": ["74세 부모 페르소나", "고령 부모 연금·의료비·디지털 취약성"]
+    },
+    {
+      "id": "voice_phishing_risk_2024_2025",
+      "source": "경찰청·피싱안심SOS·금융위원회 보이스피싱 피해 공개자료",
+      "url": "https://www.counterscam112.go.kr/bbs002/board/boardDetail.do?pstSn=4",
+      "observed_values": {
+        "institution_impersonation_average_loss_krw_2024_jan_sep": 44260000,
+        "large_loss_cases_growth_percent_2024_jan_sep_yoy": 172,
+        "age_60s_cases_2025_open_data": 5801
+      },
+      "used_for": ["부모 문자 링크 기반 신규 수취인 고액 이체", "보호자 alert_only 알림"]
+    },
+    {
+      "id": "base_rate_2025",
+      "source": "한국은행 기준금리 추이",
+      "url": "https://www.bok.or.kr/portal/singl/baseRate/list.do?dataSeCd=01&menuNo=200643",
+      "observed_values": {
+        "base_rate_2025_05_29_percent": 2.50,
+        "base_rate_2025_02_25_percent": 2.75,
+        "base_rate_2024_11_28_percent": 3.00
+      },
+      "used_for": ["대출 부담 완화 이후에도 가계부채를 계속 점검해야 하는 배경"]
+    },
+    {
+      "id": "military_pay_savings_2025",
+      "source": "대한민국 정책브리핑·e-나라지표, 병사 봉급과 장병내일준비적금 공개자료",
+      "url": "https://www.korea.kr/news/reporterView.do?newsId=148939714",
+      "observed_values": {
+        "sergeant_monthly_pay_2025_krw": 1500000,
+        "military_tomorrow_savings_monthly_limit_2025_krw": 550000,
+        "military_tomorrow_savings_matching_support_2025_krw": 550000
+      },
+      "used_for": ["군 복무 후 복학한 20대 자녀의 군적금 만기 목돈", "전역 목돈의 고위험 투자 유입 점검"]
+    }
+  ]
+}

@@ -41,6 +41,8 @@ def llm_planner_agent(data, trace, requester_id, lifecycle_routes, memories, que
             "priority_agents must be an ordered subset of available_agents; the orchestrator will execute ONLY the agents you select, in that order.",
             "If the query is broad or a routine full check, select all available_agents.",
             "If the query targets a specific concern, select only the agents needed to answer it.",
+            "If the query asks about 상담, 상담 내역, 은행원, 예약, or 전담 담당자, include BankAdvisorHandoffAgent.",
+            "If the query asks about 20대, 청년, 자취, 월세, 공과금, 군적금, 장병월급, 전역 목돈, or 아르바이트, include YoungAdultLifecycleAgent.",
             "Do not expose private memory in the response.",
             "Do not provide exact tax calculation or investment product recommendation.",
             "Use bank advisor handoff for high-risk or regulated actions.",

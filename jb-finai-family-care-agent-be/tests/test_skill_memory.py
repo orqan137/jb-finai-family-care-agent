@@ -75,16 +75,20 @@ class SkillPromotionIntegrationTest(unittest.TestCase):
 
     def test_three_runs_promote_skill_and_inject_to_planner(self):
         from src.orchestrator import orchestrate
+        from src.core import llm_client
 
-        for _ in range(2):
-            result = orchestrate("admin_01")
-            self.assertIsNone(result["artifacts"]["parent_alert"]["playbook"].get("skill_promotion"))
+        with mock.patch.object(llm_client, "call_llm_json", side_effect=lambda t, c, fb, **kw: (fb, "fallback")), mock.patch.object(
+            llm_client, "call_llm", side_effect=lambda t, p, fb, **kw: (fb, "fallback")
+        ):
+            for _ in range(2):
+                result = orchestrate("admin_01")
+                self.assertIsNone(result["artifacts"]["parent_alert"]["playbook"].get("skill_promotion"))
 
-        third = orchestrate("admin_01")
+            third = orchestrate("admin_01")
+            fourth = orchestrate("admin_01")
+
         self.assertEqual(third["artifacts"]["parent_alert"]["playbook"]["skill_promotion"], "promoted")
         self.assertTrue(any(t["action"] == "promote_pattern_to_skill_md" for t in third["trace"]))
-
-        fourth = orchestrate("admin_01")
         planner_trace = next(t for t in fourth["trace"] if t["agent"] == "LLMPlannerAgent")
         self.assertTrue(planner_trace["observation"]["known_skills"])
         self.assertEqual(fourth["artifacts"]["parent_alert"]["playbook"]["skill_promotion"], "already_promoted")

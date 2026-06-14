@@ -10,7 +10,7 @@ RISK_REASONING_FALLBACK = {
     "next_action": "본인 확인, 이체 중단 확인, 전담 은행원 상담 연결을 진행합니다.",
     "explanation_style": "쉬운 말, 짧은 문장, 민감정보 최소 노출",
     "privacy_constraints": "상세 금액과 수취인은 동의 범위 밖이면 공개하지 않습니다.",
-    "customer_message": "보호자님, 최근 부모님 계좌에서 의심 이체 시도가 감지되었습니다. 상세 금액과 수취인은 비공개이며, 본인 확인과 이체 중단 확인을 권장합니다.",
+    "customer_message": "보호자님, 최근 부모님 계좌에서 의심 이체 시도가 감지되었습니다. 상세 금액과 수취인은 비공개이며, 가족에게 다 말하지 않아도 먼저 본인 확인과 전담 은행원 상담으로 해결할 수 있게 안내하겠습니다.",
 }
 
 
@@ -54,10 +54,12 @@ def llm_risk_reasoning_agent(data, trace, requester_id, parent_id, tx, score, re
             "Use the fraud tool result as observation, not as a detail disclosure permission.",
             "If policy is not owner/shared, keep exact amount and merchant hidden.",
             "Recommend confirmation or handoff instead of irreversible financial action.",
+            "Service motto: 가족에게 다 말하지 않아도, 위험은 혼자 떠안지 않게.",
         ],
     }
     reasoning, source = llm_client.call_llm_json(
-        "Interpret this elder fraud observation and decide urgency, notify target, next action, and a short Korean customer_message.",
+        "Interpret this elder fraud observation and decide urgency, notify target, next action, and a short Korean customer_message. "
+        "Keep private details masked unless policy allows disclosure, and prefer owner confirmation or bank advisor handoff before broad family disclosure.",
         context,
         RISK_REASONING_FALLBACK,
     )

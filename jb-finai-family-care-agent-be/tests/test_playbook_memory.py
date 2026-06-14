@@ -90,14 +90,18 @@ class PlaybookOrchestrationTest(unittest.TestCase):
 
     def test_second_run_gets_pattern_boost_and_planner_context(self):
         from src.orchestrator import orchestrate
+        from src.core import llm_client
 
-        first = orchestrate("admin_01")
+        with mock.patch.object(llm_client, "call_llm_json", side_effect=lambda t, c, fb, **kw: (fb, "fallback")), mock.patch.object(
+            llm_client, "call_llm", side_effect=lambda t, p, fb, **kw: (fb, "fallback")
+        ):
+            first = orchestrate("admin_01")
+            second = orchestrate("admin_01")
+
         pb1 = first["artifacts"]["parent_alert"]["playbook"]
+        pb2 = second["artifacts"]["parent_alert"]["playbook"]
         self.assertEqual(pb1["update_status"], "created")
         self.assertIn("플레이북에 새로 등록", first["answer"]["pattern_learning"])
-
-        second = orchestrate("admin_01")
-        pb2 = second["artifacts"]["parent_alert"]["playbook"]
         self.assertEqual(pb2["update_status"], "reinforced")
         self.assertEqual(pb2["occurrence_count"], 2)
         # 재발 가중치가 위험 사유에 추가되고 점수가 상승(상한 1.0)
@@ -108,7 +112,7 @@ class PlaybookOrchestrationTest(unittest.TestCase):
         planner_trace = next(t for t in second["trace"] if t["agent"] == "LLMPlannerAgent")
         self.assertTrue(planner_trace["observation"]["known_playbooks"])
         # 학습 trace 기록
-        self.assertTrue(any(t["agent"] == "PlaybookDistillAgent" and t["phase"] == "learn" for t in second["trace"]))
+        self.assertTrue(any(t["agent"] == "PlaybookMemoryDistillation" and t["phase"] == "learn" for t in second["trace"]))
 
 
 if __name__ == "__main__":

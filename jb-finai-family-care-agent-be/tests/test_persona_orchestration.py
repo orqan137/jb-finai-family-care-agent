@@ -1,9 +1,32 @@
 import unittest
+from unittest import mock
 
+from src.agents.planner import LLM_PLANNER_FALLBACK
 from src.orchestrator import orchestrate
+from src.agents.registry import RUNNABLE_AGENTS
 
 
 class PersonaOrchestrationTest(unittest.TestCase):
+    def setUp(self):
+        self.llm_json = mock.patch(
+            "src.core.llm_client.call_llm_json",
+            side_effect=lambda task, context, fallback, **kw: (
+                ({**fallback, "priority_agents": list(LLM_PLANNER_FALLBACK["priority_agents"])}, "fallback")
+                if "Plan this family financial care agent run" in task
+                else (fallback, "fallback")
+            ),
+        )
+        self.llm_text = mock.patch(
+            "src.core.llm_client.call_llm",
+            side_effect=lambda task, prompt, fallback, **kw: (fallback, "fallback"),
+        )
+        self.llm_json.start()
+        self.llm_text.start()
+
+    def tearDown(self):
+        self.llm_text.stop()
+        self.llm_json.stop()
+
     def test_family_manager_gets_masked_parent_alert_and_child_privacy_block(self):
         result = orchestrate("admin_01")
 
@@ -22,6 +45,8 @@ class PersonaOrchestrationTest(unittest.TestCase):
             "수취인/가맹점 비공개",
         )
         self.assertEqual(result["artifacts"]["adult_privacy"]["policy"]["scope"], "private")
+        self.assertEqual(result["artifacts"]["young_adult_lifecycle"]["policy"]["scope"], "private")
+        self.assertFalse(result["artifacts"]["young_adult_lifecycle"]["visible"])
         self.assertEqual(result["artifacts"]["estate_tax"]["risk_level"], "medium_high")
         self.assertIn("세액 확정 계산이 아니라", result["artifacts"]["estate_tax"]["summary"])
         self.assertEqual(result["memory_security"]["policy_scope"], "summary_only")
@@ -55,6 +80,10 @@ class PersonaOrchestrationTest(unittest.TestCase):
         child_handoff = result["artifacts"]["advisor_handoffs"]["handoffs"]["child_20"]
         self.assertEqual(child_handoff["policy"]["scope"], "owner")
         self.assertEqual(child_handoff["advisor"]["name"], "정하늘")
+        young_adult = result["artifacts"]["young_adult_lifecycle"]
+        self.assertEqual(young_adult["policy"]["scope"], "owner")
+        self.assertGreater(young_adult["rent"], 0)
+        self.assertGreater(young_adult["military_savings"], 0)
 
     def test_minor_child_gets_owner_scope_for_own_coaching(self):
         result = orchestrate("child_10")
@@ -95,7 +124,7 @@ class PersonaOrchestrationTest(unittest.TestCase):
             self.assertEqual(execution["executed_agents"], result["artifacts"]["llm_plan"]["priority_agents"])
             self.assertEqual(execution["controlled_by"], "LLMPlannerAgent")
         else:
-            self.assertEqual(len(execution["executed_agents"]), 7)
+            self.assertEqual(len(execution["executed_agents"]), len(RUNNABLE_AGENTS))
             self.assertEqual(execution["controlled_by"], "fallback_full_run")
         # 제외된 agent는 trace에 기록되고 answer에는 제외 안내가 들어간다
         skip_traces = [item for item in result["trace"] if item["action"] == "skip_agent_by_llm_plan"]
@@ -123,7 +152,7 @@ class PersonaOrchestrationTest(unittest.TestCase):
 
         plan = {**LLM_PLANNER_FALLBACK, "priority_agents": ["ParentSafetyAgent"], "source": "llm"}
         executed, skipped = select_execution_agents(plan, "부모님 이상거래 확인")
-        self.assertEqual(executed, ["ParentSafetyAgent"])
+        self.assertEqual(executed, ["ParentSafetyAgent", "BankAdvisorHandoffAgent"])
         self.assertEqual(len(skipped), 6)
         self.assertNotIn("ParentSafetyAgent", skipped)
 
@@ -149,7 +178,7 @@ class PersonaOrchestrationTest(unittest.TestCase):
         execution = result["decision_summary"]["execution"]
         self.assertEqual(execution["controlled_by"], "LLMPlannerAgent")
         self.assertEqual(execution["executed_agents"], ["ParentSafetyAgent", "BankAdvisorHandoffAgent"])
-        self.assertEqual(len(execution["skipped_agents"]), 5)
+        self.assertEqual(len(execution["skipped_agents"]), 6)
         self.assertIn("제외해 실행하지", result["answer"]["family_wm_overview"])
         self.assertTrue(result["answer"]["agent_reply"])
 

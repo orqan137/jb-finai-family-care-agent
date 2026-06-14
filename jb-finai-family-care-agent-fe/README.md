@@ -1,15 +1,18 @@
-# JB Family Fin Care Agent Frontend
+# JB FinAI Family Care Agent FE
 
-가족 금융 케어 Agent를 시연하기 위한 React/Vite 화면입니다. 백엔드의 `POST /agent/run`을 호출해 페르소나별 응답 카드, LLM 실행 계획, 실행/제외 agent, trace 요약을 보여줍니다.
+`우리 가족 안심금융 Agent`의 시연용 React/Vite 프론트엔드입니다.
 
-## 화면 기능
+가족 구성원이 직접 입력한 요청을 백엔드 `POST /agent/run`으로 보내고, LLM 기반 Agent 판단 결과를 화면에서 바로 확인합니다. 화면은 제출 평가 기준의 `판단 → 행동 → 검증/개선` 흐름이 드러나도록 구성했습니다.
 
-- 요청자 선택: 40대 관리자, 고령 부모, 20대 성인 자녀, 10대 자녀
-- 자연어 질의 입력: 비워두면 전체 정기 점검, 입력하면 LLMPlannerAgent가 관련 agent를 선택
-- Agent 최종 응답 표시: LLMResponderAgent가 gate 통과 결과만 읽고 작성한 응답
-- 기능 카드: 통합 WM, 이상거래 알림, 건강/보험, 상속/증여 준비, 은행원 handoff, 자녀 코칭, 패턴 학습
-- 실행 제어 표시: 이번 질의에서 실행된 agent와 제외된 agent
-- Trace / JSON 보기: 심사와 시연에서 agent orchestration을 확인하는 영역
+## 화면 구성
+
+- 사용자 입력: 40대 가족 관리자, 고령 부모, 20대 성인 자녀, 10대 자녀 페르소나 선택
+- AI Agent/모델: Gemma 기반 planner, risk reasoner, responder의 판단 출처 표시
+- 백엔드/API: FastAPI `/agent/run` 호출 결과와 실행 agent 목록 표시
+- 프라이버시 Gate: 상세 금융정보 노출 여부, 메모리 사용 범위, 비공개 정보 차단 상태 표시
+- 상담·알림 Action: 보호자 알림, 담당 은행원 handoff, 다음 행동 표시
+- Runtime Store(JSON): persona seed, reflection memory, playbook, skill 상태 표시
+- JSON Trace: 시연영상과 검증에 사용할 전체 실행 결과 표시
 
 ## 실행
 
@@ -20,7 +23,7 @@ cd ../jb-finai-family-care-agent-be
 python -m src.app.main --web --port 8000
 ```
 
-프론트 개발 서버를 실행합니다.
+프론트엔드를 실행합니다.
 
 ```powershell
 cd ../jb-finai-family-care-agent-fe
@@ -28,10 +31,10 @@ npm install
 npm run dev
 ```
 
-기본 접속 주소:
+접속 주소:
 
 ```text
 http://127.0.0.1:5173
 ```
 
-Vite proxy는 `/agent/run` 요청을 백엔드 `http://127.0.0.1:8000`으로 전달합니다.
+Vite proxy는 `/agent`, `/health`, `/persona`, `/memory` 요청을 `http://127.0.0.1:8000` 백엔드로 전달합니다.

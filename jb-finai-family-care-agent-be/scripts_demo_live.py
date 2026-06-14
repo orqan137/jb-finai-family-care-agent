@@ -15,6 +15,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from src.agents.registry import RUNNABLE_AGENTS
 from src.core.config import KNOWLEDGE_DIR, LLM_BASE_URL, LLM_MODEL, PLAYBOOK_PATH
 from src.memory.skills import load_skills
 from src.orchestrator import orchestrate
@@ -64,11 +65,12 @@ def main():
     def s1(r, llm):
         pa = r["artifacts"]["parent_alert"]
         return [
-            judge("7개 agent 전체 실행", len(r["decision_summary"]["execution"]["executed_agents"]) == 7),
+            judge("전체 agent 실행", len(r["decision_summary"]["execution"]["executed_agents"]) == len(RUNNABLE_AGENTS)),
             judge("보호자 알림 금액 마스킹('고액')", pa["redacted_transaction"]["amount"] == "고액"),
             judge("성인 자녀 소비 차단", not r["artifacts"]["adult_privacy"]["policy"]["detail_allowed"]),
+            judge("20대 자취/군적금 정보 차단", not r["artifacts"]["young_adult_lifecycle"]["visible"]),
             judge("긴급 알림 parent_01 포함", any(a["subject_id"] == "parent_01" for a in r["decision_summary"]["urgent_alerts"])),
-            judge("카드 12개 전부 생성", len(r["answer"]) == 12),
+            judge("YoungAdultLifecycleAgent 결과 생성", "young_adult_lifecycle" in r["artifacts"]),
             judge("플레이북 학습 기록", r["artifacts"]["parent_alert"]["playbook"]["occurrence_count"] >= 1),
             judge("planner가 LLM 판단", llm, llm_only=True, llm_active=llm),
         ]
